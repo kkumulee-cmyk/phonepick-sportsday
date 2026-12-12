@@ -31,8 +31,33 @@ const EVENTS = {
   shout: { name: '함성 대결',   icon: '📣', duration: 10, desc: '폰 마이크에 대고 있는 힘껏 소리 지르세요!', unit: '점' },
   tap:   { name: '박 터뜨리기', icon: '👆', duration: 20, desc: '화면의 버튼을 최대한 빠르게 연타하세요!', unit: '회' },
   tug:   { name: '줄다리기',   icon: '🪢', duration: 30, desc: '팀원과 함께 폰을 몸 쪽으로 힘껏 당기세요!', unit: '회' },
+  ox:    { name: 'OX 퀴즈',    icon: '⭕', duration: 10, desc: '문제를 보고 폰에서 O 또는 X를 고르세요!', unit: '문제' },
   balloon: { name: '풍선 불기', icon: '🎈', duration: 30, desc: '폰 마이크에 "후~" 바람을 불어 풍선을 터뜨리세요!', unit: '개' },
 };
+const OX_REVEAL_SEC = 5;      // 정답 공개 시간
+// 기본 OX 문제 (관리자 콘솔에서 회사 맞춤 문제로 바꿀 수 있음)
+const DEFAULT_QUIZ = `O 바나나는 식물학적으로 베리(장과)류에 속한다 // 바나나는 장과, 딸기는 오히려 장과가 아니에요
+X 금붕어의 기억력은 3초밖에 되지 않는다 // 실제로는 몇 달 전 일도 기억해요
+O 문어의 심장은 3개다
+X 번개는 같은 곳에 두 번 치지 않는다 // 높은 건물은 1년에도 여러 번 맞아요
+O 꿀은 상온에서 아주 오래 두어도 잘 상하지 않는다
+X 만리장성은 우주에서 맨눈으로 보인다 // 폭이 좁아서 맨눈으로는 보기 어려워요
+O 펭귄에게도 무릎이 있다 // 깃털 속에 숨어 있어요
+X 혀는 부위마다 느끼는 맛이 정해져 있다 // 혀 전체가 모든 맛을 느껴요
+O 해마는 수컷이 새끼를 낳는다
+X 박쥐는 앞을 전혀 보지 못한다 // 대부분 눈으로도 잘 봐요`;
+function parseQuiz(text) {
+  const out = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const m = raw.trim().match(/^([OoXx○×⭕❌])\s*[.):|\-]?\s*(.+)$/u);
+    if (!m) continue;
+    const [q, exp] = m[2].split('//').map((x) => x.trim());
+    if (!q) continue;
+    out.push({ a: /[Oo○⭕]/u.test(m[1]) ? 'O' : 'X', q: q.slice(0, 120), exp: (exp || '').slice(0, 120) });
+    if (out.length >= 100) break;
+  }
+  return out;
+}
 const TUG_K = 0.01;            // 줄 이동 계수 (1인당 초당 1회 차이 → 약 10초에 승부)
 const BALLOON_RATE = 30;       // 최대 세기로 불 때 초당 풍선 % (약 3.3초에 1개)
 const PLACE_POINTS = [100, 70, 50, 30, 20, 10];
@@ -113,6 +138,7 @@ function createRoom(pin) {
     settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
     teams: TEAM_PRESETS.map((t, i) => ({ id: i, name: t.name, color: t.color, points: 0, bonus: 0 })),
     players: new Map(),
+    quiz: { text: DEFAULT_QUIZ, questions: parseQuiz(DEFAULT_QUIZ) },
     screen: 'lobby', // lobby | countdown | playing | result | standings | podium
     current: null,
     lastResult: null,
@@ -140,7 +166,7 @@ function smallestTeam(room) {
 }
 
 function freshLive() {
-  return { dist: 0, finishMs: 0, energy: 0, level: 0, levelAt: 0, taps: 0, pulls: 0, balloon: 0, pops: 0, bucket: 0, bucketAt: Date.now(), acc: 0 };
+  return { dist: 0, finishMs: 0, energy: 0, level: 0, levelAt: 0, taps: 0, pulls: 0, balloon: 0, pops: 0, correct: 0, timeSum: 0, out: false, bucket: 0, bucketAt: Date.now(), acc: 0 };
 }
 
 function publicState(room) {
@@ -167,6 +193,7 @@ function publicState(room) {
     history: room.history.map((h) => ({ event: h.event, teams: h.teams })),
     announcement: room.announcement,
     events: EVENTS,
+    quiz: { text: room.quiz.text, count: room.quiz.questions.length },
     serverNow: Date.now(),
   };
 }
@@ -191,6 +218,7 @@ function playerValue(p, ev) {
   if (ev === 'run') return p.live.dist;
   if (ev === 'shout') return round1(p.live.energy * 10);
   if (ev === 'tug') return p.live.pulls;
+  if (ev === 'ox') return p.live.correct;
   if (ev === 'balloon') return round1(p.live.pops + p.live.balloon / 100);
   return p.live.taps;
 }
@@ -208,6 +236,10 @@ function meState(room, p) {
         live.tug = { pos: round1((mine ? -m.pos : m.pos) * 100) / 100, opp: mine ? m.b : m.a, won: m.winner === null ? null : m.winner === p.team };
       }
     }
+  }
+  if (cur && cur.event === 'ox' && room.screen === 'playing') {
+    live = live || { value: p.live.correct };
+    live.quiz = oxPlayerView(cur, p);
   }
   const spectating = !!(cur && cur.event === 'tug' && !matchOf(cur, p.team));
   return { id: p.id, name: p.name, team: p.team, avatar: p.avatar, total: p.total, live, spectating, lastEvent: p.lastEvent, serverNow: Date.now() };
@@ -236,6 +268,55 @@ function buildMatches(room, a) {
   const x = Number(a && a.teamA), y = Number(a && a.teamB);
   if (Number.isInteger(x) && Number.isInteger(y) && x !== y && x >= 0 && y >= 0 && x < tc && y < tc) return [[x, y]];
   return [[0, 1]];
+}
+
+// ---- OX 퀴즈: 시작 시각 기준으로 문제/정답공개 단계를 계산 ----
+function oxPhase(cur, now = Date.now()) {
+  const qz = cur.quiz, per = (qz.qSec + OX_REVEAL_SEC) * 1000;
+  const el = Math.max(0, now - cur.startAt);
+  const k = Math.min(qz.list.length - 1, Math.floor(el / per));
+  const qStart = cur.startAt + k * per;
+  const phase = now - qStart < qz.qSec * 1000 ? 'q' : 'reveal';
+  return { k, phase, qStart, phaseEnd: phase === 'q' ? qStart + qz.qSec * 1000 : qStart + per };
+}
+function oxGrade(room, k) {
+  const cur = room.current, qz = cur.quiz, item = qz.list[k];
+  const ans = qz.answers[k] || new Map();
+  const alive = [...cur.participants].map((id) => room.players.get(id)).filter((p) => p && !p.live.out);
+  const right = alive.filter((p) => ans.get(p.id) && ans.get(p.id).a === item.a);
+  for (const p of right) { p.live.correct++; p.live.timeSum += ans.get(p.id).at; }
+  // 서바이벌: 오답·무응답은 탈락. 단, 생존자 전원이 틀리면 모두 살려 줌 (패자부활)
+  if (qz.survival && right.length) for (const p of alive) if (!right.includes(p)) p.live.out = true;
+  let O = 0, X = 0;
+  for (const v of ans.values()) v.a === 'O' ? O++ : X++;
+  qz.stats[k] = { O, X, correct: right.length, alive: qz.survival && right.length ? right.length : alive.length, revived: qz.survival && !right.length && alive.length > 0 };
+  qz.graded = k;
+}
+function oxTick(room) {
+  const cur = room.current, ph = oxPhase(cur);
+  while (cur.quiz.graded < ph.k - 1) oxGrade(room, cur.quiz.graded + 1); // 놓친 채점 보정
+  if (ph.phase === 'reveal' && cur.quiz.graded < ph.k) oxGrade(room, ph.k);
+  const key = `${ph.k}|${ph.phase}`;
+  if (key !== cur.quiz.lastKey) { // 단계가 바뀌면 폰에 즉시 알림
+    cur.quiz.lastKey = key;
+    for (const p of room.players.values()) sendMe(room, p);
+  }
+}
+function oxPublicView(cur) {
+  const qz = cur.quiz, ph = oxPhase(cur), item = qz.list[ph.k];
+  const ans = qz.answers[ph.k];
+  return {
+    idx: ph.k, n: qz.list.length, phase: ph.phase, phaseEnd: ph.phaseEnd, q: item.q, survival: qz.survival,
+    answered: ans ? ans.size : 0,
+    reveal: ph.phase === 'reveal' && qz.stats[ph.k] ? { a: item.a, exp: item.exp, ...qz.stats[ph.k] } : null,
+  };
+}
+function oxPlayerView(cur, p) {
+  const qz = cur.quiz, ph = oxPhase(cur), item = qz.list[ph.k];
+  const mine = qz.answers[ph.k] && qz.answers[ph.k].get(p.id);
+  const v = { idx: ph.k, n: qz.list.length, phase: ph.phase, phaseEnd: ph.phaseEnd, q: item.q, my: mine ? mine.a : null, out: !!p.live.out, survival: qz.survival };
+  if (ph.phase === 'reveal' && qz.graded >= ph.k) { v.ans = item.a; v.exp = item.exp; v.right = !!mine && mine.a === item.a; }
+  return v;
 }
 
 function tugTick(room) {
@@ -307,6 +388,13 @@ function applyInput(room, p, msg) {
     const n = takeTokens(p, clamp(Math.floor(Number(msg.n) || 0), 0, 20), 6, 6); // 초당 최대 6회
     p.live.pulls += n;
     cur.tickPull[p.team] = (cur.tickPull[p.team] || 0) + n;
+  } else if (cur.event === 'ox') {
+    if (p.live.out) return;
+    const ph = oxPhase(cur, now);
+    if (ph.phase !== 'q' || Number(msg.i) !== ph.k) return;
+    const a = msg.a === 'O' ? 'O' : msg.a === 'X' ? 'X' : null;
+    if (!a) return;
+    (cur.quiz.answers[ph.k] = cur.quiz.answers[ph.k] || new Map()).set(p.id, { a, at: now - ph.qStart });
   } else if (cur.event === 'balloon') {
     const level = clamp(Number(msg.l) || 0, 0, 1);
     const dt = p.live.levelAt ? Math.min(0.3, (now - p.live.levelAt) / 1000) : 0.1;
@@ -320,7 +408,18 @@ function startEvent(room, event, duration, opts) {
   if (!EVENTS[event]) return;
   const now = Date.now();
   const startAt = now + 5000; // 2초 타이틀 + 3·2·1
-  const dur = clamp(Number(duration) || EVENTS[event].duration, 5, 180);
+  let dur = clamp(Number(duration) || EVENTS[event].duration, 5, 180);
+  let quiz = null;
+  if (event === 'ox') {
+    let list = room.quiz.questions.slice();
+    if (!list.length) return false;
+    if (opts && opts.random) list.sort(() => Math.random() - 0.5);
+    const cnt = clamp(Math.floor(Number(opts && opts.count) || list.length), 1, list.length);
+    list = list.slice(0, cnt);
+    const qSec = clamp(Number(duration) || 10, 5, 60); // 문제당 시간
+    quiz = { list, qSec, survival: !!(opts && opts.survival), answers: [], stats: [], graded: -1, lastKey: '' };
+    dur = list.length * (qSec + OX_REVEAL_SEC);
+  }
   const participants = new Set();
   const matches = event === 'tug'
     ? buildMatches(room, opts).map(([a, b]) => ({ a, b, pos: 0, rateA: 0, rateB: 0, winner: null }))
@@ -332,10 +431,11 @@ function startEvent(room, event, duration, opts) {
     if (matches && !matches.some((m) => m.a === p.team || m.b === p.team)) continue; // 줄다리기: 경기 팀만
     participants.add(p.id);
   }
-  room.current = { event, startAt, endAt: startAt + dur * 1000, duration: dur, goal: EVENTS[event].goal || 0, participants, matches, tickPull: {} };
+  room.current = { event, startAt, endAt: startAt + dur * 1000, duration: dur, goal: EVENTS[event].goal || 0, participants, matches, tickPull: {}, quiz };
   room.screen = 'countdown';
   room.announcement = '';
   room.dirty = true;
+  return true;
 }
 
 function rankPlayers(room) {
@@ -346,6 +446,8 @@ function rankPlayers(room) {
       const fa = a.live.finishMs || Infinity, fb = b.live.finishMs || Infinity;
       return fa !== fb ? fa - fb : b.live.dist - a.live.dist;
     });
+  } else if (cur.event === 'ox') {
+    list.sort((a, b) => b.live.correct - a.live.correct || a.live.timeSum - b.live.timeSum); // 동점이면 빨리 답한 사람
   } else {
     list.sort((a, b) => playerValue(b, cur.event) - playerValue(a, cur.event));
   }
@@ -356,6 +458,7 @@ function labelFor(p, ev) {
   if (ev === 'run') return p.live.finishMs ? `${(p.live.finishMs / 1000).toFixed(2)}초 완주` : `${p.live.dist}m`;
   if (ev === 'shout') return `${playerValue(p, ev)}점`;
   if (ev === 'tug') return `${p.live.pulls}회 당김`;
+  if (ev === 'ox') return `${p.live.correct}문제 정답${p.live.out ? ' (탈락)' : ''}`;
   if (ev === 'balloon') return `${p.live.pops}개 터뜨림`;
   return `${p.live.taps}회`;
 }
@@ -461,6 +564,14 @@ function botTick(room) {
       const n = Math.floor(p.live.acc);
       p.live.acc -= n;
       if (n) applyInput(room, p, { t: 'tug', n });
+    } else if (cur.event === 'ox') {
+      const ph = oxPhase(cur);
+      const done = cur.quiz.answers[ph.k] && cur.quiz.answers[ph.k].has(p.id);
+      if (ph.phase === 'q' && !done && Math.random() < 0.12) {
+        const right = cur.quiz.list[ph.k].a;
+        const a = Math.random() < 0.4 + p.skill * 0.35 ? right : right === 'O' ? 'X' : 'O';
+        applyInput(room, p, { t: 'ox', a, i: ph.k });
+      }
     } else if (cur.event === 'balloon') {
       applyInput(room, p, { t: 'balloon', l: clamp(p.skill * 0.55 * jitter, 0, 1) });
     } else if (cur.event === 'tap') {
@@ -486,7 +597,8 @@ function liveState(room) {
     if (p) players.push([p.id, playerValue(p, cur.event), p.live.finishMs ? 1 : 0]);
   }
   const matches = cur.matches && cur.matches.map((m) => ({ a: m.a, b: m.b, pos: round1(m.pos * 1000) / 1000, rateA: round1(m.rateA), rateB: round1(m.rateB), winner: m.winner }));
-  return { serverNow: Date.now(), event: cur.event, startAt: cur.startAt, endAt: cur.endAt, goal: cur.goal, teams, players, matches };
+  const quiz = cur.quiz ? oxPublicView(cur) : null;
+  return { serverNow: Date.now(), event: cur.event, startAt: cur.startAt, endAt: cur.endAt, goal: cur.goal, teams, players, matches, quiz };
 }
 
 let tickCount = 0;
@@ -503,6 +615,7 @@ setInterval(() => {
       if (room.screen === 'playing') {
         botTick(room);
         if (cur.event === 'tug') tugTick(room);
+        if (cur.event === 'ox') oxTick(room);
         const allFinished = (cur.event === 'run' && cur.participants.size > 0 &&
           [...cur.participants].every((id) => { const p = room.players.get(id); return !p || p.live.finishMs; })) ||
           (cur.event === 'tug' && cur.matches.every((m) => m.winner !== null));
@@ -610,8 +723,15 @@ io.on('connection', (socket) => {
         for (const [id, pl] of room.players) if (!pl.bot && !pl.connected) { room.players.delete(id); room.current && room.current.participants.delete(id); }
         break;
       case 'start':
-        if (!busy) startEvent(room, a.event, a.duration, a);
+        if (!busy && startEvent(room, a.event, a.duration, a) === false) return cb && cb({ ok: false, error: 'OX 문제가 없어요' });
         break;
+      case 'quizSet': {
+        const qs = parseQuiz(a.text);
+        if (!qs.length) return cb && cb({ ok: false, error: '인식된 문제가 없어요. "O 문제내용" 형식으로 적어 주세요.' });
+        room.quiz = { text: String(a.text).slice(0, 20000), questions: qs };
+        room.dirty = true;
+        return cb && cb({ ok: true, count: qs.length });
+      }
       case 'stop':
         if (room.screen === 'playing') endEvent(room); else if (busy) cancelEvent(room);
         break;

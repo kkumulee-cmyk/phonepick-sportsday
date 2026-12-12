@@ -55,6 +55,15 @@
   #balloonBox { height: 240px; display: flex; align-items: flex-end; justify-content: center; }
   #balloon { display: inline-block; font-size: 60px; line-height: 1; transition: font-size .1s linear; }
   #balloon.pop { animation: pop .35s; }
+  #oxQ { font-size: 22px; font-weight: 800; line-height: 1.4; word-break: keep-all; min-height: 3em; display: flex; align-items: center; justify-content: center; }
+  #oxBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+  #oxBtns button { aspect-ratio: 1; border-radius: 26px; font-size: 92px; font-weight: 900; color: #fff; border: 5px solid transparent; transition: transform .1s, opacity .2s; }
+  #oxO { background: linear-gradient(160deg, #3b82f6, #1e3a8a); }
+  #oxX { background: linear-gradient(160deg, #ef4444, #7f1d1d); }
+  #oxBtns button.sel { border-color: var(--accent2); transform: scale(1.04); box-shadow: 0 0 30px rgba(253,224,71,.5); }
+  #oxBtns.locked button:not(.sel) { opacity: .3; }
+  #oxBtns.done button { pointer-events: none; }
+  #oxMsg { font-size: 20px; font-weight: 800; min-height: 2.6em; line-height: 1.35; }
   #overlay { position: fixed; inset: 0; background: rgba(5,10,30,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px; text-align: center; z-index: 30; }
 </style>
 </head>
@@ -137,6 +146,16 @@
     <div class="prog" style="width:80vw"><i id="balloonProg" style="background:#f472b6;transition:none"></i></div>
     <div class="muted">폰 아래쪽 마이크에 입을 대고 <b>"후~"</b> 길게 부세요</div>
     <button class="micFix warn hidden">🎤 마이크 켜기 (탭)</button>
+  </div>
+
+  <div id="cOx" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:14px">
+    <div class="pill" id="oxMeta"></div>
+    <div id="oxQ"></div>
+    <div id="oxBtns">
+      <button id="oxO" data-a="O">O</button>
+      <button id="oxX" data-a="X">X</button>
+    </div>
+    <div id="oxMsg"></div>
   </div>
 
   <div id="cSpect" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:12px">

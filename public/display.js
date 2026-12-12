@@ -64,7 +64,7 @@
     let want;
     if (scr === 'lobby' || scr === 'standings') want = 'lobby';
     else if (scr === 'countdown') want = null;
-    else if (scr === 'playing') want = ev === 'shout' || ev === 'balloon' ? null : 'game'; // 마이크 종목은 BGM 끔
+    else if (scr === 'playing') want = ev === 'shout' || ev === 'balloon' ? null : ev === 'ox' ? 'lobby' : 'game'; // 마이크 종목은 BGM 끔
     else want = 'victory';
     const key = `${scr}|${want}`;
     if (!force && key === mood) return;
@@ -215,7 +215,9 @@
     const bars = $('#bars');
     const isBars = ['shout', 'tap', 'balloon'].includes(ev);
     bars.classList.toggle('hidden', !isBars);
-    $('#track').classList.toggle('hidden', isBars);
+    $('#track').classList.toggle('hidden', isBars || ev === 'ox');
+    $('#quiz').classList.toggle('hidden', ev !== 'ox');
+    quizKey = '';
     if (isBars) {
       bars.innerHTML = S.teams.map((t) => `
         <div class="barCol" data-team="${t.id}">
@@ -230,20 +232,53 @@
     }
   }
 
+  // OX 퀴즈 화면
+  let quizKey = '';
+  function updateQuiz() {
+    const q = live.quiz;
+    if (!q) return;
+    const key = `${q.idx}|${q.phase}|${q.reveal ? 1 : 0}`;
+    const changed = key !== quizKey;
+    quizKey = key;
+    const alive = q.reveal ? q.reveal.alive : null;
+    $('#qMeta').innerHTML = `<span class="chip">Q${q.idx + 1} / ${q.n}</span>${q.survival ? '<span class="chip">🔥 서바이벌</span>' : ''}
+      <span>${q.phase === 'q' ? `응답 ${q.answered}명` : '정답 공개'}</span>`;
+    if (changed) {
+      $('#qText').textContent = q.q;
+      const [o, x] = [$('#qSides .o'), $('#qSides .x')];
+      o.classList.remove('win', 'lose'); x.classList.remove('win', 'lose');
+      if (q.phase === 'q') {
+        $('#qO').textContent = ''; $('#qX').textContent = '';
+        $('#qFoot').textContent = '폰에서 O 또는 X를 고르세요! 시간 안에는 답을 바꿀 수 있어요';
+        snd.play('ding');
+      } else if (q.reveal) {
+        const r = q.reveal;
+        (r.a === 'O' ? o : x).classList.add('win');
+        (r.a === 'O' ? x : o).classList.add('lose');
+        $('#qO').textContent = `${r.O}명`; $('#qX').textContent = `${r.X}명`;
+        const surv = q.survival ? (r.revived ? ' · 모두 틀려서 전원 부활!' : ` · 생존 ${r.alive}명`) : '';
+        $('#qFoot').textContent = `정답은 ${r.a}!  ${r.exp ? '💡 ' + r.exp + '  ·  ' : ''}정답자 ${r.correct}명${surv}`;
+        snd.play('chime'); setTimeout(() => snd.play('clap', 1.4, 0.25), 300);
+      }
+    }
+  }
+
   const BAR_ICON = { shout: '📣', tap: '🎊', balloon: '🎈' };
   function tickPlaying() {
     const cur = S.current;
-    const left = Math.max(0, cur.endAt - now());
-    $('#timer').textContent = (left / 1000).toFixed(1);
+    const qz = cur.event === 'ox' && live && live.quiz;
+    // OX는 문제마다 타이머 (정답 공개 중엔 0)
+    const left = qz ? (qz.phase === 'q' ? Math.max(0, qz.phaseEnd - now()) : 0) : Math.max(0, cur.endAt - now());
+    $('#timer').textContent = qz && qz.phase !== 'q' ? '정답!' : (left / 1000).toFixed(1);
     const sec = Math.ceil(left / 1000);
     if (sec !== tickPlaying.sec) {
       tickPlaying.sec = sec;
       if (sec <= 5 && sec > 0) snd.play(sec <= 3 ? 'tickHi' : 'tick');
       snd.setIntensity(sec <= 10 ? 1 : 0);
     }
-    $('#timeBar i').style.width = (left / (cur.duration * 1000)) * 100 + '%';
+    $('#timeBar i').style.width = (left / ((qz ? S.current.duration / qz.n - 5 : cur.duration) * 1000)) * 100 + '%';
     if (!live) return;
-    if (cur.event === 'run') drawTrack(); else if (cur.event === 'tug') drawTug(); else updateBars();
+    if (cur.event === 'run') drawTrack(); else if (cur.event === 'tug') drawTug(); else if (cur.event === 'ox') updateQuiz(); else updateBars();
     if (!tickPlaying.n || performance.now() - tickPlaying.n > 400) { tickPlaying.n = performance.now(); renderLeader(); }
   }
 

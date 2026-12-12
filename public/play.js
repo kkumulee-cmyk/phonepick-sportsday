@@ -206,6 +206,40 @@
   }
   document.querySelectorAll('.micFix').forEach((b) => (b.onclick = () => prep()));
 
+  // OX 퀴즈
+  let oxLocal = { idx: -1, a: null }, oxShownKey = '';
+  document.querySelectorAll('#oxBtns button').forEach((b) => b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const q = me && me.live && me.live.quiz;
+    if (!q || q.phase !== 'q' || q.out) return;
+    oxLocal = { idx: q.idx, a: b.dataset.a };
+    socket.emit('input', { t: 'ox', a: b.dataset.a, i: q.idx });
+    if (navigator.vibrate) navigator.vibrate(15);
+    renderOx();
+  }));
+  function renderOx() {
+    const q = me && me.live && me.live.quiz;
+    if (!q) return;
+    const my = oxLocal.idx === q.idx ? oxLocal.a : q.my;
+    $('#oxMeta').textContent = `Q${q.idx + 1} / ${q.n}${q.survival ? ' · 🔥 서바이벌' : ''}`;
+    $('#oxQ').textContent = q.q;
+    const btns = $('#oxBtns');
+    btns.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.a === my));
+    btns.classList.toggle('locked', !!my || q.phase !== 'q' || q.out);
+    btns.classList.toggle('done', q.phase !== 'q' || q.out);
+    let msg;
+    if (q.phase === 'q') {
+      msg = q.out ? '😢 탈락했어요. 큰 화면을 보며 응원해 주세요!' : my ? `"${my}" 선택! 시간 안에는 바꿀 수 있어요` : '정답이라고 생각하는 쪽을 누르세요!';
+    } else if (q.ans) {
+      msg = q.right ? `🎉 정답! (${q.ans})` : `${my ? '❌ 땡!' : '⏰ 시간 초과!'} 정답은 ${q.ans}`;
+      if (q.exp) msg += `<br><span class="muted" style="font-size:15px">💡 ${esc(q.exp)}</span>`;
+      if (q.survival && !q.right && q.out) msg += '<br><span class="muted" style="font-size:15px">탈락! 다음 판에 다시 도전해요</span>';
+      const key = `${q.idx}|r`;
+      if (oxShownKey !== key) { oxShownKey = key; sfx(q.right ? 'chime' : 'beep'); if (navigator.vibrate) navigator.vibrate(q.right ? [30, 40, 30] : 200); }
+    } else msg = '채점 중…';
+    $('#oxMsg').innerHTML = msg;
+  }
+
   // 서버 전송 (초당 10회)
   setInterval(() => {
     const ev = playingEv();
@@ -333,6 +367,7 @@
     $('#cTap').classList.toggle('hidden', counting || ev !== 'tap' || me.spectating);
     $('#cTug').classList.toggle('hidden', counting || ev !== 'tug' || me.spectating);
     $('#cBalloon').classList.toggle('hidden', counting || ev !== 'balloon');
+    $('#cOx').classList.toggle('hidden', counting || ev !== 'ox');
     $('#cSpect').classList.toggle('hidden', !me.spectating);
     if (me.spectating) $('#cCount').classList.add('hidden');
     if (!counting) {
@@ -371,6 +406,8 @@
         $('#tugMsg').textContent = tg.won === true ? '🏆 승리! 버텨냈어요!' : tg.won === false ? '😭 아쉽게 졌어요' :
           tg.pos > 0.15 ? '좋아요! 계속 당겨!' : tg.pos < -0.15 ? '밀리고 있어요! 더 세게!' : '팽팽해요! 당겨!';
       }
+    } else if (ev === 'ox') {
+      renderOx();
     } else if (ev === 'balloon') {
       const pops = Math.floor(localVal), frac = localVal - pops;
       const el = $('#balloon');
@@ -394,7 +431,9 @@
         $('#cNum').textContent = txt;
         $('#ctrlTimer').textContent = '';
       } else {
-        $('#ctrlTimer').textContent = `⏱ ${Math.max(0, (base.current.endAt - n) / 1000).toFixed(1)}초`;
+        const q = base.current.event === 'ox' && me && me.live && me.live.quiz;
+        $('#ctrlTimer').textContent = q ? (q.phase === 'q' ? `⏱ ${Math.max(0, (q.phaseEnd - n) / 1000).toFixed(1)}초` : '정답 공개 중')
+          : `⏱ ${Math.max(0, (base.current.endAt - n) / 1000).toFixed(1)}초`;
         if (base.current.event === 'balloon') updateCtrlValue();
         if (base.current.event === 'shout') {
           const lv = analyser ? micLevel() : 0;

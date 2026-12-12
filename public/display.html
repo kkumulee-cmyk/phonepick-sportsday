@@ -79,6 +79,19 @@
   .pod .pt { color: var(--accent2); font-size: 24px; font-weight: 800; }
   @keyframes grow { from { transform: scaleY(0); } }
 
+  #quiz { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 30px; }
+  #qMeta { display: flex; gap: 12px; align-items: center; font-size: 22px; font-weight: 800; color: var(--muted); }
+  #qMeta .chip { padding: 6px 14px; border-radius: 999px; background: var(--panel); color: var(--text); }
+  #qText { font-size: 46px; font-weight: 900; line-height: 1.3; min-height: 2.6em; display: flex; align-items: center; word-break: keep-all; }
+  #qSides { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; min-height: 0; }
+  #qSides .side { border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; transition: opacity .4s, transform .4s, box-shadow .4s; }
+  #qSides .o { background: linear-gradient(160deg, #2563eb, #1e3a8a); }
+  #qSides .x { background: linear-gradient(160deg, #dc2626, #7f1d1d); }
+  #qSides .mark { font-size: 170px; font-weight: 900; line-height: 1; }
+  #qSides .cnt { font-size: 34px; font-weight: 900; min-height: 1.2em; }
+  #qSides .side.win { transform: scale(1.03); box-shadow: 0 0 0 8px var(--accent2), 0 0 60px rgba(253,224,71,.5); }
+  #qSides .side.lose { opacity: .25; }
+  #qFoot { font-size: 24px; font-weight: 800; min-height: 1.4em; text-align: center; }
   #announce { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 14px 30px; border-radius: 999px; background: var(--accent2); color: #3b2300; font-size: 28px; font-weight: 900; box-shadow: 0 10px 40px rgba(0,0,0,.4); z-index: 20; animation: pulse 2s infinite; }
   #soundBtn { position: fixed; right: 20px; bottom: 20px; z-index: 90; padding: 14px 22px; font-size: 18px; background: var(--accent2); color: #3b2300; border-radius: 999px; animation: pulse 1.6s infinite; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
   #gate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 100; background: var(--bg); }
@@ -135,7 +148,16 @@
       <div class="playTop"><h2 id="pTitle"></h2><div id="timer">0.0</div></div>
       <div id="timeBar"><i></i></div>
       <div class="playBody">
-        <div id="stage"><canvas id="track"></canvas><div id="bars" class="hidden"></div></div>
+        <div id="stage"><canvas id="track"></canvas><div id="bars" class="hidden"></div>
+          <div id="quiz" class="hidden">
+            <div id="qMeta"></div>
+            <div id="qText"></div>
+            <div id="qSides">
+              <div class="side o"><div class="mark">O</div><div class="cnt" id="qO"></div></div>
+              <div class="side x"><div class="mark">X</div><div class="cnt" id="qX"></div></div>
+            </div>
+            <div id="qFoot"></div>
+          </div></div>
         <div id="leader"></div>
       </div>
     </section>
