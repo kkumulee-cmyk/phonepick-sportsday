@@ -3,7 +3,7 @@ services:
   - type: web
     name: phonepick-sportsday
     runtime: node
-    plan: starter          # 행사용 권장(항상 켜짐). 테스트만 할 땐 free 로 바꿔도 됨 (15분 무활동 시 잠듦)
+    plan: free             # 무료 플랜: 15분간 접속이 없으면 잠듦(첫 접속 약 50초 지연, 방 초기화). 실제 행사는 starter 권장
     region: singapore      # 한국에서 가장 가까운 리전
     buildCommand: npm ci --omit=dev
     startCommand: npm start
