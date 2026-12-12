@@ -10,6 +10,8 @@
   let lastScreen = '';
   const walkers = new Map();
   const shown = new Map(); // 달리기 표시 보간값
+  const finished = new Set();  // 완주 효과음 중복 방지
+  const tugDone = new Set();
 
   const teamOf = (id) => (S && S.teams.find((t) => t.id === id)) || { name: '-', color: '#888' };
   const playerOf = (id) => S && S.players.find((p) => p.id === id);
@@ -38,9 +40,72 @@
   });
   socket.on('live', (l) => { syncClock(l.serverNow); live = l; });
 
+  // ---- 사운드 ----
+  const snd = PPSound;
+  const soundBtn = $('#soundBtn');
+  function unlockSound() {
+    snd.unlock().then(() => { soundBtn.classList.add('hidden'); if (S) applyMood(true); }).catch(() => {});
+  }
+  soundBtn.onclick = (e) => { e.stopPropagation(); unlockSound(); };
+  document.addEventListener('pointerdown', () => { if (!snd.ready()) unlockSound(); });
+  // 브라우저는 클릭 전에는 소리를 막으므로 안내 버튼 표시
+  setTimeout(() => { if (!snd.ready()) soundBtn.classList.remove('hidden'); }, 500);
+  socket.on('sfx', (name) => snd.play(name));
+
+  let mood = '';
+  const later = [];
+  const after = (ms, fn) => later.push(setTimeout(fn, ms));
+  const clearLater = () => { while (later.length) clearTimeout(later.pop()); };
+  /** 화면 상태 → BGM 선택 */
+  function applyMood(force) {
+    snd.setOptions(S.settings.sound);
+    const scr = S.screen;
+    const ev = S.current && S.current.event;
+    let want;
+    if (scr === 'lobby' || scr === 'standings') want = 'lobby';
+    else if (scr === 'countdown') want = null;
+    else if (scr === 'playing') want = ev === 'shout' || ev === 'balloon' ? null : 'game'; // 마이크 종목은 BGM 끔
+    else want = 'victory';
+    const key = `${scr}|${want}`;
+    if (!force && key === mood) return;
+    mood = key;
+    if (scr === 'result' || scr === 'podium') return; // 결과/시상식은 연출 뒤에 BGM
+    snd.setBgm(want);
+  }
+  function onScreenChange(prev, scr) {
+    clearLater();
+    if (scr === 'result' && prev === 'playing') {
+      snd.setBgm(null); snd.play('endWhistle');
+      after(1100, () => snd.play('fanfare'));
+      after(1600, () => snd.play('clap'));
+      after(4200, () => snd.setBgm('victory'));
+    } else if (scr === 'result') {
+      snd.setBgm(null); snd.play('fanfare'); after(2500, () => snd.setBgm('victory'));
+    } else if (scr === 'podium') {
+      snd.setBgm(null); snd.play('drumroll', 2.4);
+      after(2500, () => snd.play('win'));
+      after(6500, () => snd.setBgm('victory'));
+    } else if (scr === 'countdown') {
+      snd.play('drumroll', 1.9); // 종목 소개 2초 동안 긴장감
+    } else if (scr === 'standings' && prev !== 'standings') {
+      snd.play('ding');
+    }
+  }
+  let lastCount = 0, lastAnn = '';
+  function soundOnState() {
+    const cnt = S.players.length;
+    if (S.screen === 'lobby' && cnt > lastCount && lastScreen === 'lobby') snd.play('join');
+    lastCount = cnt;
+    if (S.announcement && S.announcement !== lastAnn) snd.play('ding');
+    lastAnn = S.announcement;
+    if (S.screen !== lastScreen) onScreenChange(lastScreen, S.screen);
+    applyMood(false);
+  }
+
   // ---- 화면 전환 ----
   const TITLES = { lobby: '대기실', countdown: '곧 시작합니다', playing: '경기 중', result: '경기 결과', standings: '종합 순위', podium: '시상식' };
   function render() {
+    soundOnState();
     const scr = S.screen;
     $('#hCode').textContent = S.code;
     $('#hCount').textContent = S.players.filter((p) => p.connected).length;
@@ -135,6 +200,7 @@
     const el = $('#cdNum');
     let txt = left > 3000 ? '' : left > 0 ? String(Math.ceil(left / 1000)) : 'GO!';
     if (el.textContent !== txt) {
+      if (txt === 'GO!') { snd.play('go'); snd.play('whistle'); } else if (txt) snd.play('beep');
       el.textContent = txt;
       el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     }
@@ -145,7 +211,7 @@
     const ev = S.current.event;
     const def = S.events[ev];
     $('#pTitle').textContent = `${def.icon} ${def.name} — ${def.desc}`;
-    shown.clear();
+    shown.clear(); finished.clear(); tugDone.clear();
     const bars = $('#bars');
     const isBars = ['shout', 'tap', 'balloon'].includes(ev);
     bars.classList.toggle('hidden', !isBars);
@@ -169,6 +235,12 @@
     const cur = S.current;
     const left = Math.max(0, cur.endAt - now());
     $('#timer').textContent = (left / 1000).toFixed(1);
+    const sec = Math.ceil(left / 1000);
+    if (sec !== tickPlaying.sec) {
+      tickPlaying.sec = sec;
+      if (sec <= 5 && sec > 0) snd.play(sec <= 3 ? 'tickHi' : 'tick');
+      snd.setIntensity(sec <= 10 ? 1 : 0);
+    }
     $('#timeBar i').style.width = (left / (cur.duration * 1000)) * 100 + '%';
     if (!live) return;
     if (cur.event === 'run') drawTrack(); else if (cur.event === 'tug') drawTug(); else updateBars();
@@ -227,6 +299,7 @@
         const x = left + 30 + (dv / goal) * (trackW - 30);
         const y = i * laneH + size * 1.05 + ((k * 0.618) % 1) * (laneH - size * 1.4);
         drawAvatar(ctx, x, y, size, t.color, p.avatar, fin ? 0 : performance.now() / 70 + hash(p.id), arr.length <= 12 ? p.name : '');
+        if (fin && !finished.has(p.id)) { finished.add(p.id); snd.play('chime'); }
         if (fin) { ctx.font = `${size * 0.5}px sans-serif`; ctx.fillText('🏅', x + size * 0.35, y - size); }
       });
     });
@@ -299,6 +372,7 @@
       ctx.textAlign = 'right'; ctx.fillText(`힘 ${m.rateB.toFixed(1)} 💪`, w - 24, y0 + 46);
       ctx.textBaseline = 'alphabetic';
 
+      if (m.winner !== null && !tugDone.has(i)) { tugDone.add(i); snd.play('win'); }
       if (m.winner !== null) {
         const W = teamOf(m.winner);
         ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, y0, w, bandH);
@@ -331,6 +405,7 @@
         const whole = Math.floor(t.score), frac = t.score - whole;
         if (col.dataset.pops !== undefined && whole > Number(col.dataset.pops)) {
           icon.textContent = '💥';
+          snd.play('pop');
           setTimeout(() => (icon.textContent = '🎈'), 350);
         }
         col.dataset.pops = whole;

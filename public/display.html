@@ -80,6 +80,7 @@
   @keyframes grow { from { transform: scaleY(0); } }
 
   #announce { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 14px 30px; border-radius: 999px; background: var(--accent2); color: #3b2300; font-size: 28px; font-weight: 900; box-shadow: 0 10px 40px rgba(0,0,0,.4); z-index: 20; animation: pulse 2s infinite; }
+  #soundBtn { position: fixed; right: 20px; bottom: 20px; z-index: 90; padding: 14px 22px; font-size: 18px; background: var(--accent2); color: #3b2300; border-radius: 999px; animation: pulse 1.6s infinite; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
   #gate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 100; background: var(--bg); }
   #gate .card { display: flex; gap: 10px; flex-direction: column; width: 340px; }
 </style>
@@ -93,6 +94,7 @@
     <div id="gateErr" class="muted"></div>
   </div>
 </div>
+<button id="soundBtn" class="hidden">🔊 클릭해서 소리 켜기</button>
 <div id="app">
   <header>
     <div class="logo">폰픽 <b>운동회</b></div>
@@ -145,6 +147,7 @@
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script src="common.js"></script>
+<script src="sound.js"></script>
 <script src="display.js"></script>
 </body>
 </html>

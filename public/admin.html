@@ -34,6 +34,7 @@
   .ev input { width: 100%; padding: 8px; text-align: right; }
   .screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .screens button { padding: 10px 6px; font-size: 14px; white-space: nowrap; }
+  .sfxBtns { grid-template-columns: repeat(3, 1fr); }
   .screens button.on { background: var(--accent); color: #042f2e; }
   .liveBox { display: flex; flex-direction: column; gap: 6px; }
   .lt { display: grid; grid-template-columns: 110px 1fr 60px; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; }
@@ -105,6 +106,20 @@
           <button data-s="standings">종합순위</button>
           <button data-s="podium">시상식</button>
         </div>
+      </div>
+      <div class="card">
+        <h3>🔊 사운드 <span class="muted small">(메인 스크린 스피커)</span></h3>
+        <div class="set"><label>BGM</label><div class="row"><label class="switch"><input type="checkbox" id="sBgm"> 켜기</label><input type="range" id="sBgmVol" min="0" max="1" step="0.05" style="flex:1"></div></div>
+        <div class="set"><label>효과음</label><div class="row"><label class="switch"><input type="checkbox" id="sSfx"> 켜기</label><input type="range" id="sSfxVol" min="0" max="1" step="0.05" style="flex:1"></div></div>
+        <div class="screens sfxBtns">
+          <button data-sfx="clap">👏 박수</button>
+          <button data-sfx="cheer">🙌 환호</button>
+          <button data-sfx="drumroll">🥁 드럼롤</button>
+          <button data-sfx="fanfare">🎺 팡파르</button>
+          <button data-sfx="ding">🔔 딩동</button>
+          <button data-sfx="whistle">📯 호루라기</button>
+        </div>
+        <div class="muted small" style="margin-top:8px">메인 스크린에서 <b>한 번 클릭</b>해야 소리가 나요 (브라우저 정책). 함성·풍선 경기 중엔 마이크 간섭을 막으려고 BGM이 자동으로 꺼져요.</div>
       </div>
       <div class="card">
         <h3>📢 공지 띄우기</h3>

@@ -43,6 +43,13 @@
   $('#annText').onkeydown = (e) => e.key === 'Enter' && $('#annSend').click();
   $('#annClear').onclick = () => { $('#annText').value = ''; act('announce', { text: '' }); };
 
+  // ---- 사운드 ----
+  const sendSound = () => act('settings', { sound: {
+    bgm: $('#sBgm').checked, sfx: $('#sSfx').checked, bgmVol: Number($('#sBgmVol').value), sfxVol: Number($('#sSfxVol').value),
+  } });
+  ['#sBgm', '#sSfx', '#sBgmVol', '#sSfxVol'].forEach((id) => ($(id).onchange = sendSound));
+  document.querySelectorAll('[data-sfx]').forEach((b) => (b.onclick = () => act('sfx', { name: b.dataset.sfx })));
+
   // ---- 설정 ----
   $('#maxSave').onclick = () => act('settings', { maxPlayers: Number($('#maxPlayers').value) });
   $('#teamCount').onchange = (e) => act('settings', { teamCount: Number(e.target.value) });
@@ -126,6 +133,10 @@
     $('#teamCount').value = String(S.settings.teamCount);
     $('#teamCount').disabled = busy;
     $('#locked').checked = S.settings.locked;
+    const snd = S.settings.sound || {};
+    $('#sBgm').checked = !!snd.bgm; $('#sSfx').checked = !!snd.sfx;
+    if (document.activeElement !== $('#sBgmVol')) $('#sBgmVol').value = snd.bgmVol;
+    if (document.activeElement !== $('#sSfxVol')) $('#sSfxVol').value = snd.sfxVol;
     if (document.activeElement !== $('#publicUrl')) $('#publicUrl').value = S.settings.publicUrl || '';
     $('#urlHint').innerHTML = `QR에 들어가는 주소: <b>${esc(joinBase())}/play.html?room=${S.code}</b><br>
       ⚠️ 폰의 동작 센서·마이크는 <b>https</b> 주소에서만 동작해요. 배포 주소나 터널(https) 주소를 입력하세요.`;

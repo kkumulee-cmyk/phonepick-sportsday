@@ -17,6 +17,17 @@
   let audioCtx = null, analyser = null, micBuf = null, freqBuf = null;
   let wakeLock = null;
 
+  // 폰 효과음 (기본 켜짐, 마이크 종목 중엔 재생하지 않음)
+  let muted = localStorage.getItem('pp:mute') === '1';
+  const micEvent = () => base && base.current && ['shout', 'balloon'].includes(base.current.event);
+  const sfx = (name) => { if (!muted && !micEvent()) PPSound.play(name); };
+  const renderMute = () => ($('#muteBtn').textContent = muted ? '🔇' : '🔊');
+  $('#muteBtn').onclick = () => {
+    muted = !muted; localStorage.setItem('pp:mute', muted ? '1' : '0');
+    PPSound.setOptions({ sfx: !muted }); renderMute(); if (!muted) PPSound.play('ding');
+  };
+  renderMute();
+
   // 입력 버퍼
   let pendSteps = 0, pendTaps = 0, pendPulls = 0, localVal = 0, curLevel = 0;
 
@@ -83,6 +94,7 @@
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       audioCtx.resume();
     } catch (e) { /* noop */ }
+    try { PPSound.init(audioCtx); PPSound.setOptions({ bgm: false, sfx: !muted, sfxVol: 0.5 }); } catch (e) { /* noop */ }
     // 2) 동작 센서 (iOS 13+)
     try {
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -235,7 +247,11 @@
     syncClock(s.serverNow);
     const prevScreen = base && base.screen;
     base = s;
-    if (prevScreen !== s.screen && (s.screen === 'countdown')) { localVal = 0; pendSteps = 0; pendTaps = 0; pendPulls = 0; $('#balloon').dataset.pops = 0; }
+    if (prevScreen !== s.screen && (s.screen === 'countdown')) { localVal = 0; pendSteps = 0; pendTaps = 0; pendPulls = 0; $('#balloon').dataset.pops = 0; $('#runHint').dataset.fin = '0'; }
+    if (prevScreen === 'playing' && s.screen === 'result' && s.lastResult && me) {
+      const tr = s.lastResult.teams.find((x) => x.id === me.team);
+      if (tr && tr.place === 1) sfx('fanfare'); else sfx('ding');
+    }
     if (joined) route();
   });
   socket.on('me', (m) => {
@@ -337,7 +353,10 @@
     if (ev === 'run') {
       $('#runVal').textContent = Math.floor(localVal);
       $('#runProg').style.width = localVal + '%';
-      if (me && me.live && me.live.finished) $('#runHint').textContent = '🏁 완주! 팀원을 응원하세요!';
+      if (me && me.live && me.live.finished) {
+        if ($('#runHint').dataset.fin !== '1') { $('#runHint').dataset.fin = '1'; sfx('chime'); }
+        $('#runHint').textContent = '🏁 완주! 팀원을 응원하세요!';
+      }
       else $('#runHint').textContent = '팔을 앞뒤로 흔들며 제자리 달리기!';
     } else if (ev === 'tug') {
       $('#tugVal').textContent = Math.floor(localVal);
@@ -347,6 +366,8 @@
         $('#tugMark').style.left = 50 - tg.pos * 38 + '%';
         $('#tugMe').textContent = `◀ ${teamOf(me.team).name}`;
         $('#tugOpp').textContent = `${teamOf(tg.opp).name} ▶`;
+        if (tg.won !== null && $('#tugMsg').dataset.done !== '1') { $('#tugMsg').dataset.done = '1'; sfx(tg.won ? 'fanfare' : 'ding'); }
+        if (tg.won === null) $('#tugMsg').dataset.done = '0';
         $('#tugMsg').textContent = tg.won === true ? '🏆 승리! 버텨냈어요!' : tg.won === false ? '😭 아쉽게 졌어요' :
           tg.pos > 0.15 ? '좋아요! 계속 당겨!' : tg.pos < -0.15 ? '밀리고 있어요! 더 세게!' : '팽팽해요! 당겨!';
       }
@@ -368,7 +389,9 @@
       const n = now();
       if (base.screen === 'countdown') {
         const left = base.current.startAt - n;
-        $('#cNum').textContent = left > 3000 ? '준비' : left > 0 ? Math.ceil(left / 1000) : 'GO!';
+        const txt = String(left > 3000 ? '준비' : left > 0 ? Math.ceil(left / 1000) : 'GO!');
+        if ($('#cNum').textContent !== txt) { if (txt === 'GO!') sfx('go'); else if (txt !== '준비') sfx('beep'); }
+        $('#cNum').textContent = txt;
         $('#ctrlTimer').textContent = '';
       } else {
         $('#ctrlTimer').textContent = `⏱ ${Math.max(0, (base.current.endAt - n) / 1000).toFixed(1)}초`;

@@ -110,7 +110,7 @@ function createRoom(pin) {
     adminToken: rid(16),
     pin: String(pin || '').slice(0, 12),
     touched: Date.now(),
-    settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL },
+    settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
     teams: TEAM_PRESETS.map((t, i) => ({ id: i, name: t.name, color: t.color, points: 0, bonus: 0 })),
     players: new Map(),
     screen: 'lobby', // lobby | countdown | playing | result | standings | podium
@@ -564,6 +564,13 @@ io.on('connection', (socket) => {
         const s = room.settings;
         if (a.maxPlayers !== undefined) s.maxPlayers = clamp(Math.floor(a.maxPlayers) || 50, 2, HARD_MAX_PLAYERS);
         if (a.locked !== undefined) s.locked = !!a.locked;
+        if (a.sound && typeof a.sound === 'object') {
+          const snd = s.sound;
+          if (a.sound.bgm !== undefined) snd.bgm = !!a.sound.bgm;
+          if (a.sound.sfx !== undefined) snd.sfx = !!a.sound.sfx;
+          if (a.sound.bgmVol !== undefined) snd.bgmVol = clamp(Number(a.sound.bgmVol) || 0, 0, 1);
+          if (a.sound.sfxVol !== undefined) snd.sfxVol = clamp(Number(a.sound.sfxVol) || 0, 0, 1);
+        }
         if (a.publicUrl !== undefined) s.publicUrl = String(a.publicUrl).trim().replace(/\/$/, '').slice(0, 200);
         if (a.teamCount !== undefined && !busy) {
           s.teamCount = clamp(Math.floor(a.teamCount) || 2, 2, TEAM_PRESETS.length);
@@ -614,6 +621,9 @@ io.on('connection', (socket) => {
       case 'screen':
         if (!busy && ['lobby', 'result', 'standings', 'podium'].includes(a.screen)) room.screen = a.screen;
         break;
+      case 'sfx': // 진행자용 효과음 버튼 → 메인 스크린에서 재생
+        if (['clap', 'cheer', 'drumroll', 'fanfare', 'ding', 'whistle', 'endWhistle'].includes(a.name)) io.to(`${room.code}:view`).emit('sfx', a.name);
+        return cb && cb({ ok: true });
       case 'announce':
         room.announcement = String(a.text || '').slice(0, 80);
         break;
