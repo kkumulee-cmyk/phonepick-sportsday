@@ -1,0 +1,16 @@
+{
+  "name": "phonepick-sportsday",
+  "version": "0.1.0",
+  "private": true,
+  "description": "폰이 컨트롤러가 되는 실내 운동회 (프로토타입)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  }
+}

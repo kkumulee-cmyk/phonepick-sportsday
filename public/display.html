@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폰픽 운동회 · 메인 스크린</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  body { overflow: hidden; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 18px; padding: 14px 28px; border-bottom: 1px solid var(--line); background: rgba(0,0,0,.2); }
+  header .logo { font-size: 26px; }
+  header .title { flex: 1; text-align: center; font-size: 22px; font-weight: 800; }
+  header .stat { font-size: 18px; color: var(--muted); }
+  header .stat b { color: var(--text); font-size: 22px; }
+  main { flex: 1; position: relative; min-height: 0; }
+  .view { position: absolute; inset: 0; padding: 22px 28px; }
+
+  /* 대기실 */
+  #lobby { display: grid; grid-template-columns: 340px 1fr; gap: 22px; }
+  #joinPanel { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+  #joinPanel img { width: 100%; max-width: 280px; background: #fff; border-radius: 14px; padding: 10px; }
+  #roomCode { font-size: 64px; font-weight: 900; letter-spacing: .12em; color: var(--accent2); line-height: 1; }
+  #joinUrl { font-size: 13px; word-break: break-all; color: var(--muted); }
+  #joinPanel ol { text-align: left; margin: 4px 0 0; padding-left: 20px; line-height: 1.8; font-size: 15px; }
+  #plazaWrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+  #plaza { width: 100%; height: 100%; display: block; }
+  #teamStrip { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; gap: 10px; }
+  .teamChip { flex: 1; padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.45); border-left: 6px solid; display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; }
+
+  /* 카운트다운 */
+  #countdown { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #cdIcon { font-size: 120px; }
+  #cdTitle { font-size: 72px; font-weight: 900; margin: 6px 0; }
+  #cdDesc { font-size: 30px; color: var(--muted); }
+  #cdNum { font-size: 220px; font-weight: 900; color: var(--accent2); animation: pop .5s; line-height: 1; margin-top: 10px; }
+
+  /* 경기 */
+  #playing { display: flex; flex-direction: column; gap: 14px; }
+  .playTop { display: flex; align-items: center; gap: 20px; }
+  .playTop h2 { margin: 0; font-size: 34px; flex: 1; }
+  #timer { font-size: 54px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent2); min-width: 160px; text-align: right; }
+  #timeBar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #timeBar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .playBody { flex: 1; display: grid; grid-template-columns: 1fr 300px; gap: 18px; min-height: 0; }
+  #stage { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: rgba(0,0,0,.2); }
+  #stage canvas { width: 100%; height: 100%; display: block; }
+  #bars { position: absolute; inset: 0; display: flex; gap: 22px; padding: 26px 30px 20px; align-items: stretch; }
+  .barCol { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .barTrack { flex: 1; width: 100%; position: relative; border-radius: 18px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .barFill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 18px; transition: height .15s linear; }
+  .barVal { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .barName { font-size: 20px; font-weight: 800; }
+  .barIcon { position: absolute; left: 50%; transform: translate(-50%, 50%); font-size: 56px; transition: bottom .15s linear, font-size .1s; }
+  .ring { position: absolute; left: 50%; bottom: 0; width: 100%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, 50%) scale(.2); opacity: .5; transition: transform .1s; }
+  #leader { display: flex; flex-direction: column; gap: 8px; }
+  #leader h3 { margin: 0 0 4px; font-size: 18px; color: var(--muted); }
+  .lrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel); font-size: 18px; font-weight: 700; }
+  .lrow .n { width: 28px; text-align: center; }
+  .lrow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lrow .v { font-variant-numeric: tabular-nums; color: var(--accent); }
+
+  /* 결과/순위/시상 */
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .center h1 { margin: 0; font-size: 56px; }
+  .rankList { width: min(1100px, 100%); display: flex; flex-direction: column; gap: 12px; }
+  .rankRow { display: grid; grid-template-columns: 90px 1fr 200px 160px; align-items: center; padding: 16px 22px; border-radius: 16px; background: var(--panel); border-left: 10px solid; font-size: 30px; font-weight: 800; animation: pop .5s backwards; }
+  .rankRow .pts { color: var(--accent2); text-align: right; }
+  .rankRow .sc { color: var(--muted); text-align: right; font-size: 24px; }
+  .mvps { display: flex; gap: 16px; }
+  .mvp { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; background: var(--panel); font-size: 20px; font-weight: 700; animation: pop .5s backwards; }
+  .standBar { display: grid; grid-template-columns: 220px 1fr 120px; gap: 16px; align-items: center; font-size: 28px; font-weight: 800; }
+  .standBar .t { height: 46px; border-radius: 12px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .standBar .t i { display: block; height: 100%; border-radius: 12px; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+  .podium { display: flex; align-items: flex-end; gap: 24px; height: 60%; }
+  .pod { width: 240px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .pod .blk { width: 100%; border-radius: 16px 16px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 16px; font-size: 64px; font-weight: 900; color: rgba(0,0,0,.55); animation: grow 1.2s cubic-bezier(.2,.8,.2,1) backwards; transform-origin: bottom; }
+  .pod .nm { font-size: 30px; font-weight: 900; text-align: center; }
+  .pod .pt { color: var(--accent2); font-size: 24px; font-weight: 800; }
+  @keyframes grow { from { transform: scaleY(0); } }
+
+  #announce { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 14px 30px; border-radius: 999px; background: var(--accent2); color: #3b2300; font-size: 28px; font-weight: 900; box-shadow: 0 10px 40px rgba(0,0,0,.4); z-index: 20; animation: pulse 2s infinite; }
+  #gate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 100; background: var(--bg); }
+  #gate .card { display: flex; gap: 10px; flex-direction: column; width: 340px; }
+</style>
+</head>
+<body>
+<div id="gate" class="hidden">
+  <div class="card">
+    <div class="logo" style="font-size:24px">폰픽 <b>운동회</b> · 메인 스크린</div>
+    <input id="gateCode" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리">
+    <button class="primary" id="gateBtn">열기</button>
+    <div id="gateErr" class="muted"></div>
+  </div>
+</div>
+<div id="app">
+  <header>
+    <div class="logo">폰픽 <b>운동회</b></div>
+    <div class="title" id="hTitle">대기실</div>
+    <div class="stat">참가 <b id="hCount">0</b>명</div>
+    <div class="stat">방 <b id="hCode">----</b></div>
+  </header>
+  <main>
+    <div id="announce" class="hidden"></div>
+
+    <section class="view" id="lobby">
+      <div class="card" id="joinPanel">
+        <div class="muted" style="font-weight:700">📱 폰 카메라로 QR을 찍으세요</div>
+        <img id="qr" alt="참가 QR 코드">
+        <div class="muted">또는 방 코드</div>
+        <div id="roomCode">----</div>
+        <div id="joinUrl"></div>
+        <ol>
+          <li>QR 스캔하고 이름 입력</li>
+          <li>우리 팀 고르기</li>
+          <li>종목이 시작되면 폰으로 플레이!</li>
+        </ol>
+      </div>
+      <div id="plazaWrap">
+        <canvas id="plaza"></canvas>
+        <div id="teamStrip"></div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="countdown">
+      <div id="cdIcon"></div>
+      <div id="cdTitle"></div>
+      <div id="cdDesc"></div>
+      <div id="cdNum"></div>
+    </section>
+
+    <section class="view hidden" id="playing">
+      <div class="playTop"><h2 id="pTitle"></h2><div id="timer">0.0</div></div>
+      <div id="timeBar"><i></i></div>
+      <div class="playBody">
+        <div id="stage"><canvas id="track"></canvas><div id="bars" class="hidden"></div></div>
+        <div id="leader"></div>
+      </div>
+    </section>
+
+    <section class="view hidden center" id="result"></section>
+    <section class="view hidden center" id="standings"></section>
+    <section class="view hidden center" id="podium"></section>
+  </main>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="common.js"></script>
+<script src="display.js"></script>
+</body>
+</html>

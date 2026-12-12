@@ -1,0 +1,19 @@
+# Render Blueprint — 대시보드에서 New + → Blueprint 로 이 저장소를 연결하면 자동 설정됩니다.
+services:
+  - type: web
+    name: phonepick-sportsday
+    runtime: node
+    plan: starter          # 행사용 권장(항상 켜짐). 테스트만 할 땐 free 로 바꿔도 됨 (15분 무활동 시 잠듦)
+    region: singapore      # 한국에서 가장 가까운 리전
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: false      # 행사 중 실수로 재배포되어 방이 사라지는 것 방지 (수동 배포)
+    numInstances: 1        # 방 상태를 서버 메모리에 두므로 반드시 1대
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HARD_MAX_PLAYERS
+        value: "300"
+      # PUBLIC_URL 은 비워 두면 Render 주소(https://…onrender.com)를 자동 사용.
+      # 커스텀 도메인을 붙였다면 여기에 https://도메인 을 지정하세요.

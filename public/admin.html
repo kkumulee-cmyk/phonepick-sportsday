@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폰픽 운동회 · 관리자</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  body { min-height: 100vh; }
+  #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #login .card { width: 380px; display: flex; flex-direction: column; gap: 10px; }
+  #login h2 { margin: 0 0 4px; }
+  #login hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 8px 0; }
+
+  header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 20px; background: rgba(7,13,36,.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header .logo { font-size: 20px; }
+  .code { font-size: 26px; font-weight: 900; color: var(--accent2); letter-spacing: .08em; }
+  .grow { flex: 1; }
+  .badge { padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 13px; background: var(--panel); }
+  .badge.live { background: #dc2626; animation: pulse 1.2s infinite; }
+  #main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr) minmax(380px, 1.2fr); gap: 16px; padding: 16px 20px 40px; align-items: start; }
+  @media (max-width: 1200px) { #main { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { #main { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .card h3 .grow { flex: 1; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .evs { display: flex; flex-direction: column; gap: 8px; }
+  .ev { display: grid; grid-template-columns: 1fr 86px auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.2); }
+  .ev b { font-size: 16px; }
+  .tugOpt { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+  .tugOpt select { flex: 1; padding: 6px 8px; }
+  .ev .done { font-size: 12px; color: var(--accent); }
+  .ev input { width: 100%; padding: 8px; text-align: right; }
+  .screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .screens button { padding: 10px 6px; font-size: 14px; white-space: nowrap; }
+  .screens button.on { background: var(--accent); color: #042f2e; }
+  .liveBox { display: flex; flex-direction: column; gap: 6px; }
+  .lt { display: grid; grid-template-columns: 110px 1fr 60px; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; }
+  .lt .t { height: 14px; border-radius: 7px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .lt .t i { display: block; height: 100%; }
+  .team { display: grid; grid-template-columns: 14px 1fr 52px 74px auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .team input { padding: 7px 9px; width: 100%; }
+  .team .pts { text-align: right; font-weight: 900; }
+  .team button { padding: 6px 9px; font-size: 13px; }
+  .set { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .set label { color: var(--muted); font-weight: 700; font-size: 14px; }
+  .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 700; padding: 6px 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #0b1538; }
+  td { padding: 5px 4px; border-bottom: 1px solid rgba(255,255,255,.05); }
+  td select { padding: 4px 6px; font-size: 13px; }
+  td button { padding: 4px 8px; font-size: 12px; }
+  .tblWrap { max-height: 62vh; overflow: auto; }
+  .small { font-size: 13px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #111827; border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-weight: 700; z-index: 50; }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <div class="card">
+    <div class="logo" style="font-size:24px">폰픽 <b>운동회</b></div>
+    <h2>관리자 콘솔</h2>
+    <label class="muted small">관리자 PIN (선택 · 다른 기기에서 다시 들어올 때 사용)</label>
+    <input id="newPin" maxlength="12" placeholder="예: 2580">
+    <button class="primary" id="createBtn">＋ 새 운동회 방 만들기</button>
+    <hr>
+    <label class="muted small">기존 방에 관리자로 들어가기</label>
+    <div class="row"><input id="joinCode" maxlength="4" inputmode="numeric" placeholder="방 코드" style="flex:1"><input id="joinPin" maxlength="12" placeholder="PIN" style="flex:1"></div>
+    <button id="joinBtn">들어가기</button>
+    <div id="loginErr" class="small" style="color:var(--danger)"></div>
+  </div>
+</section>
+
+<section id="console" class="hidden">
+  <header>
+    <div class="logo">폰픽 <b>운동회</b> <span class="muted small">관리자</span></div>
+    <div class="code" id="hCode"></div>
+    <span class="badge" id="hScreen"></span>
+    <span class="badge" id="hCount"></span>
+    <div class="grow"></div>
+    <button class="primary" id="openDisplay">🖥️ 메인 스크린 열기</button>
+    <button id="copyLink">🔗 참가 링크 복사</button>
+    <button id="exportCsv">⬇️ 결과 CSV</button>
+    <button id="logout" class="danger">나가기</button>
+  </header>
+
+  <div id="main">
+    <div class="col">
+      <div class="card">
+        <h3>🎮 종목 진행</h3>
+        <div class="evs" id="evs"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="warn" id="stopBtn" style="flex:1">⏹ 지금 종료하고 채점</button>
+          <button class="danger" id="cancelBtn" style="flex:1">✖ 취소 (점수 없음)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🖥️ 메인 화면 전환</h3>
+        <div class="screens" id="screens">
+          <button data-s="lobby">대기실</button>
+          <button data-s="result">결과</button>
+          <button data-s="standings">종합순위</button>
+          <button data-s="podium">시상식</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📢 공지 띄우기</h3>
+        <div class="row">
+          <input id="annText" maxlength="80" placeholder="예: 5분 뒤 줄다리기 시작!" style="flex:1">
+          <button class="primary" id="annSend">표시</button>
+          <button id="annClear">지우기</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📡 실시간 현황 <span class="grow"></span><span class="muted small" id="liveTimer"></span></h3>
+        <div class="liveBox" id="liveBox"><div class="muted small">경기 중일 때 팀별 점수가 표시돼요.</div></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>🏳️ 팀 & 점수 <span class="grow"></span><button class="small" id="balanceBtn">⚖️ 자동 균형</button></h3>
+        <div id="teams"></div>
+        <div class="muted small" style="margin-top:8px">±10: 보너스/페널티 점수. 이름은 입력 후 Enter.</div>
+      </div>
+      <div class="card">
+        <h3>⚙️ 방 설정</h3>
+        <div class="set"><label>최대 인원</label><div class="row"><input type="number" id="maxPlayers" min="2" max="300" style="width:100px"><button id="maxSave">적용</button></div></div>
+        <div class="set"><label>팀 수</label><select id="teamCount"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+        <div class="set"><label>입장 잠금</label><label class="switch"><input type="checkbox" id="locked"> 새 참가자 입장 막기</label></div>
+        <div class="set"><label>참가 주소</label><div class="row"><input id="publicUrl" placeholder="https://… (비우면 자동)" style="flex:1"><button id="urlSave">적용</button></div></div>
+        <div class="muted small" id="urlHint"></div>
+      </div>
+      <div class="card">
+        <h3>🧪 테스트 & 초기화</h3>
+        <div class="row">
+          <button id="bot10">🤖 봇 10명 추가</button>
+          <button id="bot40">🤖 봇 40명 추가</button>
+          <button id="botDel">봇 전체 삭제</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="offDel">오프라인 참가자 정리</button>
+          <button class="danger" id="resetBtn">점수 전체 초기화</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>👥 참가자 <span class="muted small" id="pSummary"></span><span class="grow"></span><input id="pSearch" placeholder="검색" style="width:130px;padding:6px 10px"></h3>
+        <div class="tblWrap">
+          <table>
+            <thead><tr><th></th><th>이름</th><th>팀</th><th style="text-align:right">개인점수</th><th></th></tr></thead>
+            <tbody id="pBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<div id="toast" class="hidden"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

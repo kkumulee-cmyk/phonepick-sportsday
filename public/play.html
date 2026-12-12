@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1a45">
+<title>폰픽 운동회 · 참가</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .scr { min-height: 100dvh; padding: calc(18px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .top .logo { font-size: 20px; }
+  .pill { padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; background: var(--panel); }
+  h1 { margin: 6px 0 0; font-size: 26px; }
+  label { font-weight: 700; font-size: 14px; color: var(--muted); }
+  input.big { width: 100%; font-size: 20px; padding: 14px 16px; }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .teams button { padding: 14px 10px; border: 2px solid transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+  .teams button small { color: var(--muted); font-weight: 600; }
+  .teams button.sel { border-color: var(--accent); background: rgba(94,234,212,.12); }
+  .cta { font-size: 20px; padding: 18px; border-radius: 16px; width: 100%; margin-top: auto; }
+  .err { color: var(--danger); font-weight: 700; min-height: 1.2em; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  #wait { align-items: center; text-align: center; }
+  #wait .me { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #wait .name { font-size: 28px; font-weight: 900; }
+  .teamTag { padding: 8px 16px; border-radius: 999px; font-weight: 900; color: #fff; }
+  .look { font-size: 20px; font-weight: 800; margin-top: 18px; }
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: var(--panel); font-size: 13px; font-weight: 700; }
+  .lastRes { width: 100%; }
+
+  #ctrl { align-items: center; text-align: center; justify-content: center; }
+  #ctrl .evTitle { font-size: 26px; font-weight: 900; }
+  #ctrl .evDesc { color: var(--muted); font-size: 16px; }
+  #cNum { font-size: 120px; font-weight: 900; color: var(--accent2); line-height: 1; }
+  #ctrlTimer { font-size: 18px; font-weight: 800; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  .bigVal { font-size: 64px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+  .bigVal small { font-size: 24px; color: var(--muted); }
+  .prog { width: 100%; height: 18px; border-radius: 9px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 0; transition: width .2s; }
+  #runner { font-size: 110px; transition: transform .08s; }
+  #meter { width: 220px; height: 220px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 80px; background: radial-gradient(circle, rgba(253,224,71,.35), transparent 65%); transition: transform .08s; }
+  #tapBtn { width: min(78vw, 320px); aspect-ratio: 1; border-radius: 50%; font-size: 72px; background: radial-gradient(circle at 35% 30%, #fff8, transparent 40%), var(--accent2); color: #3b2300; box-shadow: 0 12px 0 #a16207, 0 20px 40px rgba(0,0,0,.4); touch-action: none; }
+  #tapBtn.down { transform: translateY(8px); box-shadow: 0 4px 0 #a16207; }
+  #runTap { padding: 18px 26px; font-size: 18px; }
+  #tugArm { font-size: 110px; transition: transform .08s; }
+  .rope { position: relative; width: 100%; height: 26px; border-radius: 13px; background: linear-gradient(90deg, #d6b37a, #b8915a); }
+  .rope .zone { position: absolute; top: 0; bottom: 0; width: 12%; }
+  .rope .zone.l { left: 0; background: rgba(94,234,212,.5); border-radius: 13px 0 0 13px; }
+  .rope .zone.r { right: 0; background: rgba(248,113,113,.5); border-radius: 0 13px 13px 0; }
+  #tugMark { position: absolute; top: -10px; width: 14px; height: 46px; margin-left: -7px; border-radius: 6px; background: #ef4444; box-shadow: 0 0 0 3px #fff; left: 50%; transition: left .15s linear; }
+  #balloonBox { height: 240px; display: flex; align-items: flex-end; justify-content: center; }
+  #balloon { display: inline-block; font-size: 60px; line-height: 1; transition: font-size .1s linear; }
+  #balloon.pop { animation: pop .35s; }
+  #overlay { position: fixed; inset: 0; background: rgba(5,10,30,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px; text-align: center; z-index: 30; }
+</style>
+</head>
+<body>
+
+<!-- 입장 -->
+<section class="scr" id="join">
+  <div class="top"><div class="logo">폰픽 <b>운동회</b></div><div class="pill" id="jRoom"></div></div>
+  <h1>운동회에 참가해요! 🏃</h1>
+  <div id="codeBox">
+    <label>방 코드</label>
+    <input class="big" id="code" inputmode="numeric" maxlength="4" placeholder="4자리 숫자">
+  </div>
+  <div>
+    <label>이름 (화면에 보여요)</label>
+    <input class="big" id="name" maxlength="10" placeholder="예: 김철수" autocomplete="nickname">
+  </div>
+  <div>
+    <label>우리 팀</label>
+    <div class="teams" id="teams"></div>
+  </div>
+  <div class="note">입장하면 <b>동작 센서</b>와 <b>마이크</b> 권한을 물어봐요. 게임을 하려면 둘 다 <b>허용</b>해 주세요. 소리는 녹음하지 않고 크기만 측정해요.</div>
+  <div class="err" id="jErr"></div>
+  <button class="primary cta" id="joinBtn">게임 준비하고 입장하기</button>
+</section>
+
+<!-- 대기 -->
+<section class="scr hidden" id="wait">
+  <div class="top" style="width:100%"><div class="logo">폰픽 <b>운동회</b></div><div class="pill" id="wTotal">개인 0점</div></div>
+  <div class="me">
+    <div id="wAvatar"></div>
+    <div class="name" id="wName"></div>
+    <div class="teamTag" id="wTeam"></div>
+  </div>
+  <div class="look">👀 앞의 큰 화면을 봐 주세요!<br><span class="muted" style="font-size:16px">종목이 시작되면 이 화면이 컨트롤러로 바뀌어요</span></div>
+  <div class="chips" id="sensors"></div>
+  <div class="card lastRes hidden" id="wLast"></div>
+  <div class="card hidden" id="wAnn" style="width:100%;font-weight:800"></div>
+</section>
+
+<!-- 컨트롤러 -->
+<section class="scr hidden" id="ctrl">
+  <div class="evTitle" id="cTitle"></div>
+  <div class="evDesc" id="cDesc"></div>
+  <div id="cCount"><div id="cNum"></div><div class="muted" style="margin-top:10px;font-weight:700">폰을 단단히 쥐고 준비!</div></div>
+
+  <div id="cRun" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div id="runner">🏃</div>
+    <div class="bigVal"><span id="runVal">0</span><small>/100m</small></div>
+    <div class="prog"><i id="runProg"></i></div>
+    <div class="muted" id="runHint">팔을 앞뒤로 흔들며 제자리 달리기!</div>
+    <button id="runTap" class="hidden">센서가 없어요 → 연타로 달리기</button>
+  </div>
+
+  <div id="cShout" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div id="meter">📣</div>
+    <div class="bigVal"><span id="shoutVal">0</span><small>점</small></div>
+    <div class="prog" style="width:80vw"><i id="shoutLvl" style="background:var(--accent2);transition:none"></i></div>
+    <button class="micFix warn hidden">🎤 마이크 켜기 (탭)</button>
+  </div>
+
+  <div id="cTap" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:18px">
+    <div class="bigVal"><span id="tapVal">0</span><small>회</small></div>
+    <button id="tapBtn">👆</button>
+  </div>
+
+  <div id="cTug" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div id="tugArm">💪</div>
+    <div id="tugMsg" style="font-size:24px;font-weight:900">당겨!</div>
+    <div class="rope"><span class="zone l"></span><span class="zone r"></span><i id="tugMark"></i></div>
+    <div class="row" style="width:100%;justify-content:space-between;font-weight:800"><span id="tugMe"></span><span id="tugOpp" class="muted"></span></div>
+    <div class="bigVal"><span id="tugVal">0</span><small>회 당김</small></div>
+    <div class="muted">폰을 쥐고 몸 쪽으로 <b>휙휙</b> 잡아당기세요!</div>
+    <button id="tugTap" class="hidden">센서가 없어요 → 연타로 당기기</button>
+  </div>
+
+  <div id="cBalloon" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:14px">
+    <div id="balloonBox"><span id="balloon">🎈</span></div>
+    <div class="bigVal"><span id="popVal">0</span><small>개 터뜨림</small></div>
+    <div class="prog" style="width:80vw"><i id="balloonProg" style="background:#f472b6;transition:none"></i></div>
+    <div class="muted">폰 아래쪽 마이크에 입을 대고 <b>"후~"</b> 길게 부세요</div>
+    <button class="micFix warn hidden">🎤 마이크 켜기 (탭)</button>
+  </div>
+
+  <div id="cSpect" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:12px">
+    <div style="font-size:90px">📣</div>
+    <div style="font-size:26px;font-weight:900">이번 판은 응원 차례!</div>
+    <div class="muted">우리 팀은 다음 경기에 나가요.<br>큰 화면을 보며 열심히 응원해 주세요!</div>
+  </div>
+
+  <div id="ctrlTimer"></div>
+</section>
+
+<!-- 메시지 -->
+<section class="scr hidden" id="msg" style="align-items:center;justify-content:center;text-align:center">
+  <div style="font-size:64px" id="msgIcon">👋</div>
+  <h1 id="msgTitle"></h1>
+  <div class="muted" id="msgBody"></div>
+  <button class="primary" id="msgBtn">다시 입장하기</button>
+</section>
+
+<div id="overlay" class="hidden">
+  <div style="font-size:56px">🎮</div>
+  <h1>다시 연결됐어요!</h1>
+  <div class="muted">게임 센서를 다시 켜려면 아래 버튼을 눌러 주세요.</div>
+  <button class="primary cta" id="reprep" style="margin-top:10px">센서 켜기</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="common.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
