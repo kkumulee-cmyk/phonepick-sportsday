@@ -1,3 +1,8 @@
 node_modules/
 *.log
 .DS_Store
+.env
+.env.*
+*.csv
+CLAUDE.local.md
+.claude/settings.local.json
