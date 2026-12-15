@@ -50,7 +50,11 @@
   document.addEventListener('pointerdown', () => { if (!snd.ready()) unlockSound(); });
   // 브라우저는 클릭 전에는 소리를 막으므로 안내 버튼 표시
   setTimeout(() => { if (!snd.ready()) soundBtn.classList.remove('hidden'); }, 500);
-  socket.on('sfx', (name) => snd.play(name));
+  // 마이크 종목(함성·풍선) 중에는 효과음도 끔 — 스피커 소리가 폰 마이크에 들어가 점수에 섞임
+  const isMicEvent = () => !!(S && S.current && (S.current.event === 'shout' || S.current.event === 'balloon'));
+  const micLive = () => isMicEvent() && S.screen === 'playing';
+  const sfx = (name, ...a) => { if (!micLive()) snd.play(name, ...a); };
+  socket.on('sfx', (name) => sfx(name));
 
   let mood = '';
   const later = [];
@@ -216,7 +220,7 @@
     const el = $('#cdNum');
     let txt = left > 3000 ? '' : left > 0 ? String(Math.ceil(left / 1000)) : 'GO!';
     if (el.textContent !== txt) {
-      if (txt === 'GO!') { snd.play('go'); snd.play('whistle'); } else if (txt) snd.play('beep');
+      if (txt === 'GO!') { if (!isMicEvent()) { snd.play('go'); snd.play('whistle'); } } else if (txt) snd.play('beep'); // 마이크 종목은 GO 소리 생략(측정 시작과 겹침)
       el.textContent = txt;
       el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     }
@@ -289,7 +293,7 @@
     const sec = Math.ceil(left / 1000);
     if (sec !== tickPlaying.sec) {
       tickPlaying.sec = sec;
-      if (sec <= 5 && sec > 0) snd.play(sec <= 3 ? 'tickHi' : 'tick');
+      if (sec <= 5 && sec > 0) sfx(sec <= 3 ? 'tickHi' : 'tick');
       snd.setIntensity(sec <= 10 ? 1 : 0);
     }
     $('#timeBar i').style.width = (left / ((qz ? S.current.duration / qz.n - 5 : cur.duration) * 1000)) * 100 + '%';
@@ -456,7 +460,7 @@
         const whole = Math.floor(t.score), frac = t.score - whole;
         if (col.dataset.pops !== undefined && whole > Number(col.dataset.pops)) {
           icon.textContent = '💥';
-          snd.play('pop');
+          sfx('pop');
           setTimeout(() => (icon.textContent = '🎈'), 350);
         }
         col.dataset.pops = whole;
