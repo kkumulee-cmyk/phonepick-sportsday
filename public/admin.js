@@ -100,9 +100,10 @@
               출제 <input type="number" id="oxCount" min="1" style="width:64px;padding:6px"> / <span id="oxTotal">0</span>문제</div>
             <div class="row small">
               <label class="switch"><input type="checkbox" id="oxSurvival"> 🔥 서바이벌 (틀리면 탈락)</label>
-              <label class="switch"><input type="checkbox" id="oxRandom"> 🔀 순서 섞기</label>
+              <label class="switch"><input type="checkbox" id="oxRandom" checked> 🔀 무작위 출제 (중복 없이)</label>
               <span class="grow"></span><button id="oxEdit" class="small">✏️ 문제 편집</button>
             </div>
+            <div class="row small"><span class="muted" id="oxUnused"></span><span class="grow"></span><button id="oxReset" class="small">↺ 출제 기록 초기화</button></div>
             <div id="oxEditor" class="hidden" style="display:flex;flex-direction:column;gap:6px">
               <textarea id="oxText" rows="10" spellcheck="false" style="width:100%;resize:vertical;font-size:13px;line-height:1.5;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px;color:inherit;font-family:inherit"></textarea>
               <div class="muted small">한 줄에 한 문제: <b>O 문제내용</b> 또는 <b>X 문제내용</b>, 해설은 <b>// 해설</b> (선택)</div>
@@ -166,7 +167,11 @@
     $('#oxTotal').textContent = total;
     const c = $('#oxCount');
     c.max = total;
-    if (!oxCountTouched || Number(c.value) > total || !c.value) c.value = total;
+    if (!oxCountTouched || Number(c.value) > total || !c.value) c.value = Math.min(10, total);
+    const unused = S.quiz.unused ?? total;
+    $('#oxUnused').textContent = $('#oxRandom').checked
+      ? `아직 안 나온 문제 ${unused}개${unused < Number(c.value) ? ' · 다음 판에 한 바퀴 돌고 기록이 초기화돼요' : ''}`
+      : '순서대로 출제 (무작위 끔)';
     if ($('#oxEditor').classList.contains('hidden')) $('#oxText').value = (S.quiz && S.quiz.text) || '';
   }
   function oxOpts() {
@@ -174,8 +179,10 @@
     return { count: Number($('#oxCount').value), survival: $('#oxSurvival').checked, random: $('#oxRandom').checked };
   }
   document.addEventListener('input', (e) => { if (e.target.id === 'oxCount') oxCountTouched = true; });
+  document.addEventListener('change', (e) => { if (e.target.id === 'oxRandom' && S) renderOxOpts(); });
   document.addEventListener('click', (e) => {
     const id = e.target.id;
+    if (id === 'oxReset') { if (confirm('이 방의 출제 기록을 지울까요? 이미 낸 문제도 다시 나올 수 있어요.')) act('quizReset'); }
     if (id === 'oxEdit') { $('#oxEditor').classList.toggle('hidden'); $('#oxSaveMsg').textContent = ''; }
     if (id === 'oxCancel') { $('#oxEditor').classList.add('hidden'); renderOxOpts(); }
     if (id === 'oxSave') {

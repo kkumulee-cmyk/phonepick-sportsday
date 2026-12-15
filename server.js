@@ -45,7 +45,27 @@ X 만리장성은 우주에서 맨눈으로 보인다 // 폭이 좁아서 맨눈
 O 펭귄에게도 무릎이 있다 // 깃털 속에 숨어 있어요
 X 혀는 부위마다 느끼는 맛이 정해져 있다 // 혀 전체가 모든 맛을 느껴요
 O 해마는 수컷이 새끼를 낳는다
-X 박쥐는 앞을 전혀 보지 못한다 // 대부분 눈으로도 잘 봐요`;
+X 박쥐는 앞을 전혀 보지 못한다 // 대부분 눈으로도 잘 봐요
+O 북극곰의 피부는 검은색이다 // 털은 투명하고 피부는 검어요
+X 낙타의 혹에는 물이 저장되어 있다 // 혹에는 지방이 들어 있어요
+O 토마토는 식물학적으로 과일(열매)이다
+X 사람은 뇌의 10%만 사용한다 // 뇌의 거의 모든 영역을 써요
+O 코알라는 하루에 18시간 넘게 잔다 // 하루 18~22시간을 자요
+X 타조는 위험하면 머리를 모래에 파묻는다 // 널리 퍼진 속설이에요
+O 달에서는 낮에도 하늘이 검게 보인다 // 빛을 흩뜨릴 대기가 없어요
+X 카멜레온은 주변 배경에 맞추려고 몸 색을 바꾼다 // 주로 기분·체온·의사소통 때문이에요
+O 기린의 목뼈 개수는 사람과 같은 7개다 // 하나하나가 아주 길어요
+X 투우장의 소는 빨간색을 보고 흥분한다 // 소는 빨강을 잘 구분하지 못하고 천의 움직임에 반응해요
+O 해파리는 뇌가 없다 // 신경망으로 움직여요
+X 태양에서 가장 가까운 행성은 금성이다 // 수성이에요
+O 태양계에서 가장 뜨거운 행성은 금성이다 // 두꺼운 대기가 열을 가둬서 수성보다 뜨거워요
+O 소리는 공기보다 물속에서 더 빠르게 전달된다 // 약 4배 빨라요
+X 손가락 관절을 꺾어 소리를 내면 관절염이 생긴다 // 연구에서 관련이 없다고 나왔어요
+O 성인의 뼈는 약 206개다 // 아기는 300개 가까이 되고 자라면서 붙어요
+X 지구 중심에서 가장 먼 산꼭대기는 에베레스트다 // 적도 근처 침보라소산 정상이 더 멀어요
+O 고양이는 단맛을 거의 느끼지 못한다
+O 상어의 뼈대는 연골로 되어 있다
+O 꿀벌은 춤으로 꽃의 위치를 동료에게 알린다`;
 function parseQuiz(text) {
   const out = [];
   for (const raw of String(text || '').split(/\r?\n/)) {
@@ -138,7 +158,7 @@ function createRoom(pin) {
     settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
     teams: TEAM_PRESETS.map((t, i) => ({ id: i, name: t.name, color: t.color, points: 0, bonus: 0 })),
     players: new Map(),
-    quiz: { text: DEFAULT_QUIZ, questions: parseQuiz(DEFAULT_QUIZ) },
+    quiz: { text: DEFAULT_QUIZ, questions: parseQuiz(DEFAULT_QUIZ), used: new Set() }, // used: 이 방에서 이미 낸 문제
     screen: 'lobby', // lobby | countdown | playing | result | standings | podium
     current: null,
     lastResult: null,
@@ -193,7 +213,7 @@ function publicState(room) {
     history: room.history.map((h) => ({ event: h.event, teams: h.teams })),
     announcement: room.announcement,
     events: EVENTS,
-    quiz: { text: room.quiz.text, count: room.quiz.questions.length },
+    quiz: { text: room.quiz.text, count: room.quiz.questions.length, unused: room.quiz.questions.filter((x) => !room.quiz.used.has(x.q)).length },
     serverNow: Date.now(),
   };
 }
@@ -413,9 +433,19 @@ function startEvent(room, event, duration, opts) {
   if (event === 'ox') {
     let list = room.quiz.questions.slice();
     if (!list.length) return false;
-    if (opts && opts.random) list.sort(() => Math.random() - 0.5);
     const cnt = clamp(Math.floor(Number(opts && opts.count) || list.length), 1, list.length);
-    list = list.slice(0, cnt);
+    if (opts && opts.random) {
+      // 이미 낸 문제는 뒤로: 안 나온 문제부터 무작위로 뽑고, 모자라면 이미 낸 문제에서 채운 뒤 기록을 새로 시작
+      const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const used = room.quiz.used;
+      const fresh = shuffle(list.filter((x) => !used.has(x.q)));
+      if (fresh.length >= cnt) list = fresh.slice(0, cnt);
+      else {
+        list = fresh.concat(shuffle(list.filter((x) => used.has(x.q))).slice(0, cnt - fresh.length));
+        used.clear(); // 한 바퀴 다 돌았으니 기록 초기화
+      }
+    } else list = list.slice(0, cnt);
+    for (const x of list) room.quiz.used.add(x.q);
     const qSec = clamp(Number(duration) || 10, 5, 60); // 문제당 시간
     quiz = { list, qSec, survival: !!(opts && opts.survival), answers: [], stats: [], graded: -1, lastKey: '' };
     dur = list.length * (qSec + OX_REVEAL_SEC);
@@ -725,10 +755,13 @@ io.on('connection', (socket) => {
       case 'start':
         if (!busy && startEvent(room, a.event, a.duration, a) === false) return cb && cb({ ok: false, error: 'OX 문제가 없어요' });
         break;
+      case 'quizReset':
+        room.quiz.used.clear();
+        break;
       case 'quizSet': {
         const qs = parseQuiz(a.text);
         if (!qs.length) return cb && cb({ ok: false, error: '인식된 문제가 없어요. "O 문제내용" 형식으로 적어 주세요.' });
-        room.quiz = { text: String(a.text).slice(0, 20000), questions: qs };
+        room.quiz = { text: String(a.text).slice(0, 20000), questions: qs, used: new Set() };
         room.dirty = true;
         return cb && cb({ ok: true, count: qs.length });
       }
