@@ -35,6 +35,7 @@
   .screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .screens button { padding: 10px 6px; font-size: 14px; white-space: nowrap; }
   .sfxBtns { grid-template-columns: repeat(3, 1fr); }
+  #bigQrBtn.on { background: var(--accent2); color: #3b2300; }
   .screens button.on { background: var(--accent); color: #042f2e; }
   .liveBox { display: flex; flex-direction: column; gap: 6px; }
   .lt { display: grid; grid-template-columns: 110px 1fr 60px; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; }
@@ -84,6 +85,7 @@
     <div class="grow"></div>
     <button class="primary" id="openDisplay">🖥️ 메인 스크린 열기</button>
     <button id="copyLink">🔗 참가 링크 복사</button>
+    <button id="printQr">🖨️ 인쇄용 QR</button>
     <button id="exportCsv">⬇️ 결과 CSV</button>
     <button id="logout" class="danger">나가기</button>
   </header>
@@ -105,6 +107,12 @@
           <button data-s="result">결과</button>
           <button data-s="standings">종합순위</button>
           <button data-s="podium">시상식</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="bigQrBtn" style="flex:1">📱 QR 크게 보기 (입장 안내)</button>
+        </div>
+        <div class="row small" style="margin-top:10px">
+          <span id="goState" style="flex:1"></span><button id="featureBtn" class="small hidden">📌 이 방으로 연결</button>
         </div>
       </div>
       <div class="card">

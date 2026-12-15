@@ -41,6 +41,7 @@
     $('#codeBox').classList.toggle('hidden', !!code);
     $('#jRoom').textContent = code ? `방 ${code}` : '';
     $('#name').value = localStorage.getItem('pp:name') || '';
+    if (!code && params.get('from') === 'go') $('#jErr').textContent = '지금 열린 방을 못 찾았어요. 큰 화면의 방 코드 4자리를 입력해 주세요.';
     if (code) peek();
   }
   function peek() {

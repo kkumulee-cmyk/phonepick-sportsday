@@ -104,8 +104,22 @@
 
   // ---- 화면 전환 ----
   const TITLES = { lobby: '대기실', countdown: '곧 시작합니다', playing: '경기 중', result: '경기 결과', standings: '종합 순위', podium: '시상식' };
+  // QR 크게 보기 (관리자 콘솔에서 켜고 끔)
+  let bigQrFor = '';
+  function renderBigQr() {
+    const on = !!S.settings.bigQr;
+    $('#bigQr').classList.toggle('hidden', !on);
+    if (!on) return;
+    const url = `${joinBase()}/play.html?room=${S.code}`;
+    if (bigQrFor !== url) { bigQrFor = url; $('#bigQrImg').src = `/api/qr?text=${encodeURIComponent(url)}`; }
+    $('#bigAddr').textContent = shortAddr();
+    $('#bigCode').textContent = S.code;
+    $('#bigCount').textContent = `지금 ${S.players.filter((p) => p.connected).length}명 입장했어요`;
+  }
+
   function render() {
     soundOnState();
+    renderBigQr();
     const scr = S.screen;
     $('#hCode').textContent = S.code;
     $('#hCount').textContent = S.players.filter((p) => p.connected).length;
@@ -137,12 +151,14 @@
     if (/^(localhost|127\.|\[::1\])/.test(location.hostname) && S.lanUrl) return S.lanUrl;
     return location.origin;
   }
+  // 주소창에 직접 칠 짧은 주소: 도메인/방코드 (https:// 없이)
+  const shortAddr = () => `${joinBase().replace(/^https?:\/\//, '')}/${S.code}`;
   function renderLobby() {
     const url = `${joinBase()}/play.html?room=${S.code}`;
     if (qrFor !== url) {
       qrFor = url;
       $('#qr').src = `/api/qr?text=${encodeURIComponent(url)}`;
-      $('#joinUrl').textContent = url;
+      $('#joinUrl').innerHTML = `QR이 안 되면 주소창에<br><b>${esc(shortAddr())}</b>`;
     }
     $('#roomCode').textContent = S.code;
     $('#teamStrip').innerHTML = S.teams.map((t) =>

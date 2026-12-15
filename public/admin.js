@@ -33,6 +33,9 @@
     const url = `${joinBase()}/play.html?room=${S.code}`;
     try { await navigator.clipboard.writeText(url); toast('복사했어요: ' + url); } catch { prompt('참가 링크', url); }
   };
+  $('#printQr').onclick = () => window.open(`/print.html?base=${encodeURIComponent(joinBase())}&code=${S.code}`, '_blank');
+  $('#bigQrBtn').onclick = () => act('bigQr', { on: !S.settings.bigQr });
+  $('#featureBtn').onclick = () => act('feature');
   $('#exportCsv').onclick = () => (location.href = `/api/rooms/${S.code}/export.csv?token=${encodeURIComponent(auth.adminToken)}`);
 
   // ---- 진행 ----
@@ -123,6 +126,12 @@
     $('#stopBtn').disabled = !busy;
     $('#cancelBtn').disabled = !busy;
     $('#screens').querySelectorAll('button').forEach((b) => { b.disabled = busy; b.classList.toggle('on', b.dataset.s === S.screen); });
+    $('#bigQrBtn').classList.toggle('on', !!S.settings.bigQr);
+    $('#bigQrBtn').textContent = S.settings.bigQr ? '📱 QR 크게 보기 끄기' : '📱 QR 크게 보기 (입장 안내)';
+    $('#goState').innerHTML = S.featured
+      ? '✅ 인쇄용 고정 QR(<b>/go</b>)이 <b>이 방</b>으로 연결돼 있어요'
+      : `⚠️ 인쇄용 고정 QR이 ${S.featuredCode ? `다른 방(${S.featuredCode})에` : '어느 방에도 안'} 연결돼 있어요`;
+    $('#featureBtn').classList.toggle('hidden', !!S.featured);
     if (document.activeElement !== $('#annText') && !$('#annText').value) $('#annText').value = S.announcement;
 
     // 팀

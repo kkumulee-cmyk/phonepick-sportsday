@@ -21,7 +21,18 @@
   #joinPanel { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
   #joinPanel img { width: 100%; max-width: 280px; background: #fff; border-radius: 14px; padding: 10px; }
   #roomCode { font-size: 64px; font-weight: 900; letter-spacing: .12em; color: var(--accent2); line-height: 1; }
-  #joinUrl { font-size: 13px; word-break: break-all; color: var(--muted); }
+  #joinUrl { font-size: 15px; word-break: break-all; color: var(--muted); line-height: 1.5; }
+  #joinUrl b { color: var(--text); font-size: 17px; }
+  #bigQr { position: fixed; inset: 0; z-index: 80; background: radial-gradient(1200px 700px at 50% -10%, #1e3a8a 0%, #0d1a45 40%, #070d24 100%);
+    display: grid; grid-template-columns: auto 1fr; gap: 5vw; align-items: center; padding: 4vh 6vw; }
+  #bigQr img { height: 84vh; aspect-ratio: 1; background: #fff; border-radius: 3vh; padding: 2.2vh; box-shadow: 0 20px 80px rgba(0,0,0,.5); }
+  #bigQr .info { display: flex; flex-direction: column; gap: 3.2vh; }
+  #bigQr .t1 { font-size: 6vh; font-weight: 900; line-height: 1.2; word-break: keep-all; }
+  #bigQr .lbl { font-size: 2.6vh; color: var(--muted); font-weight: 800; }
+  #bigQr .code { font-size: 15vh; font-weight: 900; letter-spacing: .1em; color: var(--accent2); line-height: 1; }
+  #bigQr .addr { font-size: 3.6vh; font-weight: 900; word-break: break-all; }
+  #bigQr .tips { font-size: 2.4vh; color: var(--muted); line-height: 1.6; word-break: keep-all; }
+  #bigQr .cnt { font-size: 3vh; font-weight: 800; }
   #joinPanel ol { text-align: left; margin: 4px 0 0; padding-left: 20px; line-height: 1.8; font-size: 15px; }
   #plazaWrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
   #plaza { width: 100%; height: 100%; display: block; }
@@ -108,6 +119,16 @@
   </div>
 </div>
 <button id="soundBtn" class="hidden">🔊 클릭해서 소리 켜기</button>
+<div id="bigQr" class="hidden">
+  <img id="bigQrImg" alt="참가 QR 코드">
+  <div class="info">
+    <div class="t1">📱 카메라로 QR을 찍으면<br>바로 참가!</div>
+    <div><div class="lbl">QR이 안 되면 주소창에 입력</div><div class="addr" id="bigAddr"></div></div>
+    <div><div class="lbl">방 코드</div><div class="code" id="bigCode">----</div></div>
+    <div class="tips">카메라로 안 읽히면 → 카카오톡 <b>더보기(···) → 상단 스캔</b> 또는 네이버 앱 <b>검색창 렌즈</b>로 찍어 보세요</div>
+    <div class="cnt" id="bigCount"></div>
+  </div>
+</div>
 <div id="app">
   <header>
     <div class="logo">폰픽 <b>운동회</b></div>
@@ -125,6 +146,7 @@
         <div class="muted">또는 방 코드</div>
         <div id="roomCode">----</div>
         <div id="joinUrl"></div>
+        <div class="muted" style="font-size:13px">QR이 안 찍히면 카카오톡·네이버 앱의 QR 스캔을 써 보세요</div>
         <ol>
           <li>QR 스캔하고 이름 입력</li>
           <li>우리 팀 고르기</li>

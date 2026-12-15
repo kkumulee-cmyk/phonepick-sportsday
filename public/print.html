@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폰픽 운동회 · 인쇄용 QR 안내문</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  /* 인쇄용 고정 QR: 주소 /go 는 그때그때 '대표 방'으로 연결되므로 방이 바뀌어도 다시 인쇄할 필요 없음 */
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; color: #0b1638; background: #e5e7eb; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 20px; background: #0b1638; color: #fff; font-size: 14px; }
+  .bar button { font: inherit; font-weight: 800; border: 0; border-radius: 10px; padding: 10px 18px; background: #5eead4; color: #042f2e; cursor: pointer; }
+  .bar label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .bar .muted { color: #94a3c8; }
+  .page { width: 210mm; height: 297mm; margin: 16px auto; background: #fff; overflow: hidden; position: relative; box-shadow: 0 6px 30px rgba(0,0,0,.15); page-break-after: always; break-after: page; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; } .page.off { display: none; } }
+
+  /* 포스터 */
+  .poster { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 18mm 16mm 14mm; }
+  .poster .band { position: absolute; left: 0; right: 0; top: 0; height: 12mm; background: linear-gradient(90deg, #1e3a8a, #0d9488); }
+  .poster .logo { margin-top: 8mm; font-size: 15mm; font-weight: 900; letter-spacing: -0.02em; }
+  .poster .logo b { color: #0d9488; }
+  .poster .sub { font-size: 7mm; font-weight: 800; margin-top: 3mm; }
+  .poster .qr { width: 125mm; height: 125mm; margin: 9mm 0 6mm; padding: 4mm; border: 1.2mm solid #0b1638; border-radius: 6mm; }
+  .poster .qr img { width: 100%; height: 100%; display: block; }
+  .poster .scan { font-size: 9mm; font-weight: 900; }
+  .poster .alt { margin-top: 7mm; width: 100%; border-top: .5mm dashed #94a3b8; padding-top: 6mm; display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; text-align: left; }
+  .poster .alt h4 { margin: 0 0 2mm; font-size: 5mm; }
+  .poster .alt p { margin: 0; font-size: 4.2mm; line-height: 1.55; color: #334155; }
+  .poster .addr { font-size: 5.4mm; font-weight: 900; color: #0b1638; word-break: break-all; }
+  .poster .steps { margin-top: auto; display: flex; gap: 6mm; font-size: 4.6mm; font-weight: 800; color: #334155; }
+  .poster .steps span { background: #f1f5f9; border-radius: 3mm; padding: 2.5mm 4mm; }
+
+  /* 테이블 텐트: 가운데를 접으면 양쪽에서 보임 (위쪽은 거꾸로 인쇄) */
+  .tent { display: grid; grid-template-rows: 1fr 1fr; }
+  .tent .half { display: flex; align-items: center; gap: 10mm; padding: 12mm 16mm; }
+  .tent .half.flip { transform: rotate(180deg); }
+  .tent .fold { position: absolute; left: 0; right: 0; top: 50%; border-top: .4mm dashed #94a3b8; }
+  .tent .fold span { position: absolute; right: 8mm; top: -3.2mm; background: #fff; padding: 0 2mm; font-size: 3.2mm; color: #94a3b8; }
+  .tent .qr { width: 92mm; height: 92mm; flex: none; padding: 3mm; border: 1mm solid #0b1638; border-radius: 5mm; }
+  .tent .qr img { width: 100%; height: 100%; display: block; }
+  .tent .txt { display: flex; flex-direction: column; gap: 4mm; }
+  .tent .logo { font-size: 10mm; font-weight: 900; }
+  .tent .logo b { color: #0d9488; }
+  .tent .big { font-size: 7mm; font-weight: 900; line-height: 1.3; }
+  .tent .small { font-size: 3.8mm; color: #334155; line-height: 1.55; }
+  .tent .addr { font-size: 4.6mm; font-weight: 900; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button onclick="window.print()">🖨️ 인쇄하기</button>
+  <label><input type="checkbox" id="showPoster" checked> A4 포스터 (입구·벽)</label>
+  <label><input type="checkbox" id="showTent" checked> 테이블 텐트 (반으로 접어 세우기)</label>
+  <span class="muted">· 이 QR은 <b id="goUrl"></b> 로 고정 — 방을 새로 만들어도 다시 인쇄할 필요 없어요</span>
+</div>
+
+<section class="page poster" id="poster">
+  <div class="band"></div>
+  <div class="logo">폰픽 <b>운동회</b></div>
+  <div class="sub">내 폰이 게임 컨트롤러가 되는 실내 운동회</div>
+  <div class="qr"><img class="qrImg" alt="참가 QR"></div>
+  <div class="scan">📱 카메라로 찍으면 바로 참가!</div>
+  <div class="alt">
+    <div>
+      <h4>QR이 안 찍히면</h4>
+      <p>카카오톡 <b>더보기(···) → 상단 스캔</b><br>또는 네이버 앱 <b>검색창의 렌즈</b>로 찍어 보세요</p>
+    </div>
+    <div>
+      <h4>주소로 들어가기</h4>
+      <p>주소창에 <span class="addr host"></span> 입력 후<br><b>큰 화면의 방 코드 4자리</b>를 넣으세요</p>
+    </div>
+  </div>
+  <div class="steps"><span>① QR 찍기</span><span>② 이름 입력</span><span>③ 팀 고르고 입장</span></div>
+</section>
+
+<section class="page tent" id="tent">
+  <div class="fold"><span>✂ 여기를 접으세요</span></div>
+  <div class="half flip"></div>
+  <div class="half"></div>
+</section>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const base = (params.get('base') || location.origin).replace(/\/$/, '');
+  const goUrl = `${base}/go`;
+  const host = base.replace(/^https?:\/\//, '');
+  const qrSrc = `/api/qr?text=${encodeURIComponent(goUrl)}`;
+  document.getElementById('goUrl').textContent = goUrl;
+  document.querySelectorAll('.host').forEach((e) => (e.textContent = host));
+  const tentHalf = `
+    <div class="qr"><img class="qrImg" alt="참가 QR"></div>
+    <div class="txt">
+      <div class="logo">폰픽 <b>운동회</b></div>
+      <div class="big">📱 카메라로 찍고<br>바로 참가!</div>
+      <div class="small">QR이 안 되면 카카오톡 <b>더보기(···) → 스캔</b>,<br>네이버 앱 <b>렌즈</b>로 찍어 보세요</div>
+      <div class="small">또는 주소창에 <span class="addr">${host.replace(/[<>&]/g, '')}</span><br>입력 후 큰 화면의 방 코드 4자리</div>
+    </div>`;
+  document.querySelectorAll('.tent .half').forEach((h) => (h.innerHTML = tentHalf));
+  document.querySelectorAll('.qrImg').forEach((i) => (i.src = qrSrc));
+  const sync = () => {
+    document.getElementById('poster').classList.toggle('off', !document.getElementById('showPoster').checked);
+    document.getElementById('tent').classList.toggle('off', !document.getElementById('showTent').checked);
+  };
+  document.getElementById('showPoster').onchange = sync;
+  document.getElementById('showTent').onchange = sync;
+</script>
+</body>
+</html>

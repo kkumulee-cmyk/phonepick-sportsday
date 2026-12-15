@@ -89,6 +89,29 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
 
 app.set('trust proxy', 1);
 app.get('/healthz', (req, res) => res.json({ ok: true, rooms: rooms.size, uptime: Math.round(process.uptime()) }));
+// ---- 간편 입장 ----
+// /go : 인쇄용 고정 QR 주소. '대표 방'(가장 최근에 만든 방, 관리자가 바꿀 수 있음)으로 연결
+// /1234 : 짧은 주소 + 방 코드 4자리로 바로 입장
+let featuredCode = null;
+function featuredRoom() {
+  if (featuredCode && rooms.has(featuredCode)) return rooms.get(featuredCode);
+  if (rooms.size === 1) return [...rooms.values()][0]; // 방이 하나뿐이면 그 방
+  return null;
+}
+function setFeatured(code) {
+  featuredCode = code;
+  for (const r of rooms.values()) r.dirty = true; // 모든 관리자 화면에 연결 상태 갱신
+}
+app.get('/go', (req, res) => {
+  const room = featuredRoom();
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, room ? `/play.html?room=${room.code}` : '/play.html?from=go');
+});
+app.get(/^\/(\d{4})\/?$/, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, `/play.html?room=${req.params[0]}`);
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 app.get('/api/qr', async (req, res) => {
@@ -155,7 +178,7 @@ function createRoom(pin) {
     adminToken: rid(16),
     pin: String(pin || '').slice(0, 12),
     touched: Date.now(),
-    settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
+    settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, bigQr: false, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
     teams: TEAM_PRESETS.map((t, i) => ({ id: i, name: t.name, color: t.color, points: 0, bonus: 0 })),
     players: new Map(),
     quiz: { text: DEFAULT_QUIZ, questions: parseQuiz(DEFAULT_QUIZ), used: new Set() }, // used: 이 방에서 이미 낸 문제
@@ -196,6 +219,8 @@ function publicState(room) {
     screen: room.screen,
     settings: room.settings,
     lanUrl: LAN_URL,
+    featured: featuredRoom() === room,
+    featuredCode: featuredRoom() ? featuredRoom().code : null,
     teams: activeTeams(room).map((t) => ({
       id: t.id, name: t.name, color: t.color, points: t.points + t.bonus, bonus: t.bonus, count: counts[t.id],
     })),
@@ -684,6 +709,7 @@ io.on('connection', (socket) => {
   }
   socket.on('admin:create', (msg, cb) => {
     const room = createRoom(msg && msg.pin);
+    setFeatured(room.code); // 새로 만든 방이 고정 QR(/go)의 대표 방이 됨
     joinAdmin(room);
     cb && cb({ ok: true, code: room.code, adminToken: room.adminToken });
   });
@@ -777,6 +803,12 @@ io.on('connection', (socket) => {
       case 'sfx': // 진행자용 효과음 버튼 → 메인 스크린에서 재생
         if (['clap', 'cheer', 'drumroll', 'fanfare', 'ding', 'whistle', 'endWhistle'].includes(a.name)) io.to(`${room.code}:view`).emit('sfx', a.name);
         return cb && cb({ ok: true });
+      case 'feature': // 이 방을 고정 QR(/go)의 대표 방으로
+        setFeatured(room.code);
+        break;
+      case 'bigQr': // 메인 스크린 QR 크게 보기
+        room.settings.bigQr = !!a.on;
+        break;
       case 'announce':
         room.announcement = String(a.text || '').slice(0, 80);
         break;

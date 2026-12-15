@@ -2,25 +2,52 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1a45">
 <title>폰픽 운동회</title>
 <link rel="stylesheet" href="common.css">
 <style>
-  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
-  .wrap { width: 420px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
-  h1 { font-size: 44px; margin: 0; }
-  a.btn { display: block; padding: 18px; border-radius: 16px; font-weight: 800; font-size: 18px; text-decoration: none; color: inherit; background: var(--panel); border: 1px solid var(--line); }
-  a.btn.primary { background: var(--accent); color: #042f2e; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100dvh; padding: 20px; }
+  .wrap { width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; text-align: center; }
+  h1 { font-size: 40px; margin: 0; }
+  .codeBox { display: flex; flex-direction: column; gap: 10px; padding: 22px 18px; }
+  .codeBox label { font-size: 20px; font-weight: 900; }
+  #code { width: 100%; font-size: 52px; font-weight: 900; text-align: center; letter-spacing: .35em; padding: 14px 0 14px .35em; border-radius: 16px; }
+  #go { font-size: 20px; padding: 16px; border-radius: 14px; }
+  #err { color: var(--danger); font-weight: 700; min-height: 1.2em; }
+  .links { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+  .links a { color: var(--muted); font-size: 14px; text-decoration: none; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div style="font-size:64px">🏟️</div>
+  <div style="font-size:56px">🏟️</div>
   <h1 class="logo">폰픽 <b>운동회</b></h1>
-  <p class="muted">QR 하나로 내 폰이 컨트롤러가 되는 실내 운동회</p>
-  <a class="btn primary" href="play.html">📱 참가자로 입장</a>
-  <a class="btn" href="admin.html">🛠️ 진행자(관리자) 콘솔</a>
-  <a class="btn" href="display.html">🖥️ 메인 스크린 열기</a>
+  <div class="card codeBox">
+    <label for="code">📱 큰 화면의 방 코드 4자리</label>
+    <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" autofocus>
+    <button class="primary" id="go">입장하기</button>
+    <div id="err"></div>
+  </div>
+  <div class="muted" style="font-size:14px">숫자 4자리를 누르면 바로 입장 화면으로 넘어가요</div>
+  <div class="links">
+    <a href="admin.html">🛠️ 진행자 콘솔</a>
+    <a href="display.html">🖥️ 메인 스크린</a>
+  </div>
 </div>
+<script>
+  const input = document.getElementById('code');
+  const go = () => {
+    const v = input.value.replace(/\D/g, '');
+    if (v.length !== 4) { document.getElementById('err').textContent = '숫자 4자리를 입력해 주세요'; return; }
+    location.href = `/play.html?room=${v}`;
+  };
+  input.addEventListener('input', () => {
+    input.value = input.value.replace(/\D/g, '').slice(0, 4);
+    document.getElementById('err').textContent = '';
+    if (input.value.length === 4) go();
+  });
+  document.getElementById('go').onclick = go;
+</script>
 </body>
 </html>
