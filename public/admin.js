@@ -33,7 +33,7 @@
     const url = `${joinBase()}/play.html?room=${S.code}`;
     try { await navigator.clipboard.writeText(url); toast('복사했어요: ' + url); } catch { prompt('참가 링크', url); }
   };
-  $('#printQr').onclick = () => window.open(`/print.html?base=${encodeURIComponent(joinBase())}&code=${S.code}`, '_blank');
+  $('#printQr').onclick = () => window.open(`/print.html?base=${encodeURIComponent(joinBase())}&code=${S.code}&short=${encodeURIComponent(S.settings.shortLink || '')}`, '_blank');
   $('#bigQrBtn').onclick = () => act('bigQr', { on: !S.settings.bigQr });
   $('#featureBtn').onclick = () => act('feature');
   $('#exportCsv').onclick = () => (location.href = `/api/rooms/${S.code}/export.csv?token=${encodeURIComponent(auth.adminToken)}`);
@@ -58,6 +58,7 @@
   $('#teamCount').onchange = (e) => act('settings', { teamCount: Number(e.target.value) });
   $('#locked').onchange = (e) => act('settings', { locked: e.target.checked });
   $('#urlSave').onclick = () => act('settings', { publicUrl: $('#publicUrl').value });
+  $('#shortSave').onclick = () => act('settings', { shortLink: $('#shortLink').value });
   $('#balanceBtn').onclick = () => confirmAct('모든 참가자를 팀에 골고루 다시 나눌까요?', 'balance');
   $('#bot10').onclick = () => act('addBots', { n: 10 });
   $('#bot40').onclick = () => act('addBots', { n: 40 });
@@ -162,6 +163,7 @@
     if (document.activeElement !== $('#sBgmVol')) $('#sBgmVol').value = snd.bgmVol;
     if (document.activeElement !== $('#sSfxVol')) $('#sSfxVol').value = snd.sfxVol;
     if (document.activeElement !== $('#publicUrl')) $('#publicUrl').value = S.settings.publicUrl || '';
+    if (document.activeElement !== $('#shortLink')) $('#shortLink').value = S.settings.shortLink || '';
     $('#urlHint').innerHTML = `QR에 들어가는 주소: <b>${esc(joinBase())}/play.html?room=${S.code}</b><br>
       ⚠️ 폰의 동작 센서·마이크는 <b>https</b> 주소에서만 동작해요. 배포 주소나 터널(https) 주소를 입력하세요.`;
 

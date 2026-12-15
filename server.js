@@ -14,6 +14,9 @@ const QRCode = require('qrcode');
 const PORT = Number(process.env.PORT) || 3000;
 // Render는 RENDER_EXTERNAL_URL(https://xxx.onrender.com)을 자동으로 넣어 줍니다
 const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+// QR을 못 찍는 사람용 짧은 주소(외부 단축 서비스 → /go). Render에서만 기본값, 관리자 콘솔에서 변경 가능
+const cleanLink = (x) => String(x || '').trim().replace(/^https?:\/\//, '').replace(/\/$/, '').slice(0, 100);
+const SHORT_LINK = cleanLink(process.env.SHORT_LINK !== undefined ? process.env.SHORT_LINK : process.env.RENDER ? '숏.한국/폰픽운동회' : '');
 const HARD_MAX_PLAYERS = Number(process.env.HARD_MAX_PLAYERS) || 300;
 const TICK_MS = 100;
 
@@ -178,7 +181,7 @@ function createRoom(pin) {
     adminToken: rid(16),
     pin: String(pin || '').slice(0, 12),
     touched: Date.now(),
-    settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, bigQr: false, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
+    settings: { maxPlayers: 50, teamCount: 4, locked: false, publicUrl: PUBLIC_URL, shortLink: SHORT_LINK, bigQr: false, sound: { bgm: true, sfx: true, bgmVol: 0.5, sfxVol: 0.8 } },
     teams: TEAM_PRESETS.map((t, i) => ({ id: i, name: t.name, color: t.color, points: 0, bonus: 0 })),
     players: new Map(),
     quiz: { text: DEFAULT_QUIZ, questions: parseQuiz(DEFAULT_QUIZ), used: new Set() }, // used: 이 방에서 이미 낸 문제
@@ -741,6 +744,7 @@ io.on('connection', (socket) => {
           if (a.sound.sfxVol !== undefined) snd.sfxVol = clamp(Number(a.sound.sfxVol) || 0, 0, 1);
         }
         if (a.publicUrl !== undefined) s.publicUrl = String(a.publicUrl).trim().replace(/\/$/, '').slice(0, 200);
+        if (a.shortLink !== undefined) s.shortLink = cleanLink(a.shortLink);
         if (a.teamCount !== undefined && !busy) {
           s.teamCount = clamp(Math.floor(a.teamCount) || 2, 2, TEAM_PRESETS.length);
           for (const pl of room.players.values()) if (pl.team >= s.teamCount) pl.team = smallestTeam(room);

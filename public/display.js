@@ -156,11 +156,12 @@
     return location.origin;
   }
   // 주소창에 직접 칠 짧은 주소: 도메인/방코드 (https:// 없이)
-  const shortAddr = () => `${joinBase().replace(/^https?:\/\//, '')}/${S.code}`;
+  // 단축 주소(→ /go)는 이 방이 /go 대표 방일 때만, 아니면 서버주소/방코드
+  const shortAddr = () => (S.featured && S.settings.shortLink) || `${joinBase().replace(/^https?:\/\//, '')}/${S.code}`;
   function renderLobby() {
     const url = `${joinBase()}/play.html?room=${S.code}`;
-    if (qrFor !== url) {
-      qrFor = url;
+    if (qrFor !== url + shortAddr()) {
+      qrFor = url + shortAddr();
       $('#qr').src = `/api/qr?text=${encodeURIComponent(url)}`;
       $('#joinUrl').innerHTML = `QR이 안 되면 주소창에<br><b>${esc(shortAddr())}</b>`;
     }

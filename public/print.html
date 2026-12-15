@@ -87,16 +87,18 @@
   const base = (params.get('base') || location.origin).replace(/\/$/, '');
   const goUrl = `${base}/go`;
   const host = base.replace(/^https?:\/\//, '');
+  const short = (params.get('short') || '').replace(/[<>&"]/g, ''); // 단축 주소(→ /go)가 있으면 방 코드 없이 바로 입장
   const qrSrc = `/api/qr?text=${encodeURIComponent(goUrl)}`;
   document.getElementById('goUrl').textContent = goUrl;
-  document.querySelectorAll('.host').forEach((e) => (e.textContent = host));
+  document.querySelectorAll('.host').forEach((e) => (e.textContent = short || host));
+  if (short) document.querySelector('.poster .alt > div:last-child p').innerHTML = `주소창에 <span class="addr">${short}</span><br>입력하면 바로 참가!`;
   const tentHalf = `
     <div class="qr"><img class="qrImg" alt="참가 QR"></div>
     <div class="txt">
       <div class="logo">폰픽 <b>운동회</b></div>
       <div class="big">📱 카메라로 찍고<br>바로 참가!</div>
       <div class="small">QR이 안 되면 카카오톡 <b>더보기(···) → 스캔</b>,<br>네이버 앱 <b>렌즈</b>로 찍어 보세요</div>
-      <div class="small">또는 주소창에 <span class="addr">${host.replace(/[<>&]/g, '')}</span><br>입력 후 큰 화면의 방 코드 4자리</div>
+      <div class="small">${short ? `또는 주소창에 <span class="addr">${short}</span> 입력` : `또는 주소창에 <span class="addr">${host.replace(/[<>&]/g, '')}</span><br>입력 후 큰 화면의 방 코드 4자리`}</div>
     </div>`;
   document.querySelectorAll('.tent .half').forEach((h) => (h.innerHTML = tentHalf));
   document.querySelectorAll('.qrImg').forEach((i) => (i.src = qrSrc));
