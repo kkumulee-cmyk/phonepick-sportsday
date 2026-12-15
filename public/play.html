@@ -8,6 +8,19 @@
 <link rel="stylesheet" href="common.css">
 <style>
   html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  /* 흔드는 종목 중엔 화면이 움직이지 않게(당겨서 새로고침·스크롤·확대 막기) */
+  body.shake { position: fixed; inset: 0; overflow: hidden; }
+  body.shake, body.shake * { touch-action: none; }
+  /* 폰이 가로로 돌아가도 한 화면에 다 보이게 */
+  @media (orientation: landscape) and (max-height: 520px) {
+    body.shake #ctrl { gap: 6px; padding-top: 8px; padding-bottom: 8px; justify-content: flex-start; }
+    body.shake #ctrl .evDesc, body.shake #runHint { display: none; }
+    body.shake #runner, body.shake #tugArm { font-size: 56px; }
+    body.shake #cRun, body.shake #cTug { gap: 6px !important; }
+    body.shake .bigVal { font-size: 44px; }
+  }
+  #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0; transition: .25s; background: #111827ee; color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 800; z-index: 99; pointer-events: none; width: max-content; max-width: 90vw; text-align: center; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
   .scr { min-height: 100dvh; padding: calc(18px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
   .top { display: flex; justify-content: space-between; align-items: center; }
   .top .logo { font-size: 20px; }

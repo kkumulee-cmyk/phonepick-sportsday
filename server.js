@@ -228,7 +228,7 @@ function publicState(room) {
       id: t.id, name: t.name, color: t.color, points: t.points + t.bonus, bonus: t.bonus, count: counts[t.id],
     })),
     players: [...room.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, connected: p.bot || p.connected, bot: p.bot, avatar: p.avatar, total: p.total,
+      id: p.id, name: p.name, team: p.team, connected: p.bot || p.connected, bot: p.bot, avatar: p.avatar, total: p.total, rejoins: p.rejoins || 0,
     })),
     current: room.current && {
       event: room.current.event,
@@ -854,6 +854,11 @@ io.on('connection', (socket) => {
     const room = rooms.get(String(msg.code || ''));
     if (!room) return cb && cb({ ok: false, error: '방 코드를 확인해 주세요.' });
     let p = msg.token ? [...room.players.values()].find((x) => x.token === msg.token && !x.bot) : null;
+    if (p) { // 재접속 기록: 진행자 콘솔에 🔄 횟수, 서버 로그에 이유
+      p.rejoins = (p.rejoins || 0) + 1;
+      const why = { reload: '새로고침', back: '뒤로/앞으로', open: '다시 열기', net: '네트워크 끊김' }[msg.why] || '알 수 없음';
+      console.log(`[${room.code}] 재접속 ${p.name} (${why}, ${p.rejoins}번째, 경기중=${!!room.current})`);
+    }
     if (!p) {
       if (msg.token && msg.rejoinOnly) return cb && cb({ ok: false, error: 'expired' });
       if (room.settings.locked) return cb && cb({ ok: false, error: '지금은 입장이 잠겨 있어요. 진행자에게 문의하세요.' });
@@ -896,12 +901,13 @@ io.on('connection', (socket) => {
     applyInput(room, p, msg);
   });
 
-  socket.on('disconnect', () => {
+  socket.on('disconnect', (reason) => {
     const { role, code, pid } = socket.data || {};
     if (role !== 'player') return;
     const room = rooms.get(code);
     const p = room && room.players.get(pid);
     if (p && p.socketId === socket.id) {
+      console.log(`[${code}] 연결 끊김 ${p.name} (${reason}, 경기중=${!!room.current})`);
       p.connected = false;
       p.socketId = null;
       room.dirty = true;

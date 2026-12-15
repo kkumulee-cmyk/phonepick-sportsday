@@ -241,7 +241,7 @@
     if (document.activeElement && document.activeElement.dataset.move) return;
     $('#pBody').innerHTML = list.map((p) => `
       <tr><td title="${p.connected ? '접속 중' : '연결 끊김'}">${p.bot ? '🤖' : p.connected ? '🟢' : '🔴'}</td>
-        <td>${esc(p.name)}</td>
+        <td>${esc(p.name)}${p.rejoins ? ` <span class="muted small" title="다시 접속한 횟수 (새로고침·끊김)">🔄${p.rejoins}</span>` : ''}</td>
         <td><select data-move="${p.id}">${opts(p.team)}</select></td>
         <td style="text-align:right">${p.total}</td>
         <td style="text-align:right"><button class="danger" data-kick="${p.id}">강퇴</button></td></tr>`).join('') ||

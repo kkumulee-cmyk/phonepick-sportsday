@@ -57,11 +57,12 @@
       }));
     });
   }
-  $('#code').addEventListener('input', (e) => {
+  function onCodeInput(e) {
     const v = e.target.value.replace(/\D/g, '');
     e.target.value = v;
     if (v.length === 4) { code = v; token = localStorage.getItem('pp:' + code); peek(); }
-  });
+  }
+  $('#code').addEventListener('input', onCodeInput);
 
   $('#joinBtn').onclick = async () => {
     const name = $('#name').value.trim();
@@ -77,11 +78,52 @@
     });
   };
 
+  // ---------------- 튕김 방지 ----------------
+  // ① 아이폰 '흔들어서 실행 취소' 팝업: 입장 후 입력칸을 새 칸으로 바꿔 입력 기록을 없앰
+  function clearUndo() {
+    ['#name', '#code'].forEach((sel) => {
+      const el = $(sel); if (!el) return;
+      el.blur();
+      const c = el.cloneNode(false); c.value = el.value; el.replaceWith(c);
+      if (sel === '#code') c.addEventListener('input', onCodeInput);
+    });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  // ② 뒤로 가기(가장자리 쓸기·뒤로 버튼)로 게임에서 나가지 않게
+  let backGuard = false;
+  function guardBack() {
+    if (backGuard) return;
+    backGuard = true;
+    history.pushState({ pp: 1 }, '', location.href);
+  }
+  window.addEventListener('popstate', () => {
+    if (!joined) return;
+    history.pushState({ pp: 1 }, '', location.href);
+    toast('게임 중이에요! 나가려면 브라우저 창을 닫아 주세요');
+  });
+  // ③ 경기 중 새로고침·창 닫기 전에 한 번 묻기
+  const inGameNow = () => joined && base && (base.screen === 'countdown' || base.screen === 'playing');
+  window.addEventListener('beforeunload', (e) => { if (inGameNow()) { e.preventDefault(); e.returnValue = ''; } });
+  // ④ 화면을 세로로 고정(지원하는 폰만)
+  function lockPortrait() { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) { /* noop */ } }
+  // 왜 다시 접속했는지 기록(진행자 콘솔·서버 로그에서 확인)
+  const navType = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0] || {}).type;
+  let rejoinWhy = navType === 'reload' ? 'reload' : navType === 'back_forward' ? 'back' : 'open';
+  let toastTimer = null;
+  function toast(t) {
+    let el = $('#toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    el.textContent = t; el.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2500);
+  }
+
   function onJoined(r) {
     joined = true;
     token = r.token;
     localStorage.setItem('pp:' + code, token);
     history.replaceState(null, '', `?room=${code}`);
+    clearUndo();
+    guardBack();
     syncClock(r.state.serverNow);
     base = r.state;
     me = r.me;
@@ -117,8 +159,10 @@
       }
       micOk = true;
     } catch (e) { micOk = false; }
-    // 4) 화면 꺼짐 방지
+    // 4) 화면 꺼짐 방지 + 세로 고정 + 뒤로 가기 막기
     requestWake();
+    lockPortrait();
+    if (joined) guardBack();
     prepped = true;
     $('#overlay').classList.add('hidden');
     renderSensors();
@@ -264,7 +308,8 @@
   socket.on('connect', () => {
     renderSensors();
     if (code && token) {
-      socket.emit('player:join', { code, token, rejoinOnly: true }, (r) => {
+      socket.emit('player:join', { code, token, rejoinOnly: true, why: rejoinWhy }, (r) => {
+        rejoinWhy = 'net'; // 이후 재접속은 네트워크 끊김
         if (r.ok) {
           onJoined(r);
           if (!prepped) $('#overlay').classList.remove('hidden');
@@ -310,6 +355,7 @@
     $('#msgIcon').textContent = icon;
     $('#msgTitle').textContent = title;
     $('#msgBody').textContent = body;
+    document.body.classList.remove('shake');
     show('msg');
   }
   $('#msgBtn').onclick = () => location.reload();
@@ -326,6 +372,7 @@
       if (key !== lastRoute) setupCtrl();
       updateCtrlValue();
     } else {
+      document.body.classList.remove('shake');
       show('wait');
       renderWait();
     }
@@ -358,6 +405,7 @@
 
   function setupCtrl() {
     const ev = base.current.event;
+    document.body.classList.toggle('shake', ev === 'run' || ev === 'tug'); // 흔드는 종목: 화면 스크롤·당기기 막기
     const def = base.events[ev];
     $('#cTitle').textContent = `${def.icon} ${def.name}`;
     $('#cDesc').textContent = def.desc;
