@@ -26,6 +26,14 @@ iPhone과 Android 모두 **동작 센서와 마이크는 https에서만** 켜집
 - 실제 행사: 아래 **Render 배포**를 참고하세요. 환경변수는 `PORT`, `PUBLIC_URL`(QR 주소. 비우면 Render 주소 자동 사용), `HARD_MAX_PLAYERS`(기본 300)입니다.
   - Netlify/Vercel 같은 정적 호스팅은 상시 WebSocket 서버를 돌릴 수 없어 이 서버를 올릴 수 없습니다.
 
+## 🚂 Railway 배포
+1. Railway → **New Project → Deploy from GitHub repo** → `phonepick-sportsday` 선택.
+2. 서비스 → **Settings → Networking → Generate Domain** (포트를 물어보면 배포 로그의 `localhost:숫자` 포트, 보통 `8080`).
+3. 배포가 끝나면 `https://<도메인>/admin.html` 접속. 참가 주소·QR은 Railway 도메인으로 자동 설정돼요.
+- 설정은 `railway.json` (시작 명령 `npm start`, 상태 확인 `/healthz`, 서버 1대). 방·점수는 메모리라 옮길 데이터는 없어요.
+- Railway는 GitHub에 올리면 **자동 배포**돼요. 재배포 = 방 삭제이니 행사 중엔 올리지 말거나 Settings에서 자동 배포를 꺼 두세요.
+- 짧은 주소(숏.한국)는 단축 서비스에서 연결 주소를 `https://<Railway 도메인>/go` 로 바꿔야 해요. 예전에 인쇄한 QR은 Render 주소라 다시 인쇄하세요.
+
 ## 🚀 Render 배포
 
 이 저장소에는 `render.yaml`(Render Blueprint)이 들어 있어 클릭 몇 번이면 배포됩니다.

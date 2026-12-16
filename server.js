@@ -12,11 +12,13 @@ const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
 const PORT = Number(process.env.PORT) || 3000;
-// Render는 RENDER_EXTERNAL_URL(https://xxx.onrender.com)을 자동으로 넣어 줍니다
-const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
-// QR을 못 찍는 사람용 짧은 주소(외부 단축 서비스 → /go). Render에서만 기본값, 관리자 콘솔에서 변경 가능
+// Render는 RENDER_EXTERNAL_URL(https://xxx.onrender.com), Railway는 RAILWAY_PUBLIC_DOMAIN(xxx.up.railway.app)을 자동으로 넣어 줍니다
+const RAILWAY_URL = process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN.replace(/^https?:\/\//, '')}` : '';
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || RAILWAY_URL || '').replace(/\/$/, '');
+const ON_CLOUD = !!(process.env.RENDER || process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
+// QR을 못 찍는 사람용 짧은 주소(외부 단축 서비스 → /go). 클라우드(Render·Railway)에서만 기본값, 관리자 콘솔에서 변경 가능
 const cleanLink = (x) => String(x || '').trim().replace(/^https?:\/\//, '').replace(/\/$/, '').slice(0, 100);
-const SHORT_LINK = cleanLink(process.env.SHORT_LINK !== undefined ? process.env.SHORT_LINK : process.env.RENDER ? '숏.한국/폰픽운동회' : '');
+const SHORT_LINK = cleanLink(process.env.SHORT_LINK !== undefined ? process.env.SHORT_LINK : ON_CLOUD ? '숏.한국/폰픽운동회' : '');
 const HARD_MAX_PLAYERS = Number(process.env.HARD_MAX_PLAYERS) || 300;
 const TICK_MS = 100;
 
